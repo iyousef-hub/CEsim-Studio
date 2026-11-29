@@ -138,6 +138,7 @@ function create(A, opt) {
 
   /* ---- load a program assembled by CEsim (COM or EXE) ---- */
   me.loadProgram = (r, name) => {
+    if (!r.exe) Object.assign(r.seg, { code: SEG, data: SEG, stack: SEG, psp: SEG });
     cpu.mem.fill(0); code.clear(); srcs.clear(); shown = 0; cpu.text = ''; cpu.col = 0;
     const base = k => (k === 'code' ? r.seg.code : k === 'data' ? r.seg.data : r.seg.stack) << 4;
     const psp = r.exe ? r.seg.psp : r.seg.code;

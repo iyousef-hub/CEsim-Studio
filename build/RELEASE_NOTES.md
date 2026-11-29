@@ -1,13 +1,13 @@
-CEsim Studio 1.45.0 adds a real DEBUG command to the 8086 DOS prompt and the microprocessor lab programs, so the whole 8086 lab can be done inside CEsim.
+CEsim Studio 1.45.1 polishes the DEBUG command of the 8086 DOS prompt: a loaded .COM program now sits in the same segment as a fresh DEBUG session (like the real DEBUG), so the lab screens match.
 
 ## Downloads
 
 | System | File |
 |---|---|
-| macOS (Apple Silicon) | `CEsim-Studio-1.45.0-arm64.dmg` |
-| macOS (Intel) | `CEsim-Studio-1.45.0-Intel-x64.dmg` |
-| Windows 10 and 11 (64-bit) | `CEsim-Studio-1.45.0-Windows-x64-Setup.exe` (installer) or `CEsim-Studio-1.45.0-Windows-x64-Portable.zip` |
-| Linux (64-bit) | `CEsim-Studio-1.45.0-Linux-x86_64.AppImage` or `CEsim-Studio-1.45.0-Linux-amd64.deb` |
+| macOS (Apple Silicon) | `CEsim-Studio-1.45.1-arm64.dmg` |
+| macOS (Intel) | `CEsim-Studio-1.45.1-Intel-x64.dmg` |
+| Windows 10 and 11 (64-bit) | `CEsim-Studio-1.45.1-Windows-x64-Setup.exe` (installer) or `CEsim-Studio-1.45.1-Windows-x64-Portable.zip` |
+| Linux (64-bit) | `CEsim-Studio-1.45.1-Linux-x86_64.AppImage` or `CEsim-Studio-1.45.1-Linux-amd64.deb` |
 | Web browser, iPad | https://iyousef-hub.github.io/CEsim-Studio/ |
 
 ## New
