@@ -62,7 +62,9 @@ function breadboard(BB){let h=`<g filter="url(#aSh)"><rect x="8" y="-8" width="6
  h+=`<text x="22" y="7" font-size="9" fill="#d93b3b" font-weight="700" text-anchor="middle">+</text><text x="22" y="30" font-size="11" fill="#2f66d4" font-weight="700" text-anchor="middle">−</text><text x="22" y="187" font-size="9" fill="#d93b3b" font-weight="700" text-anchor="middle">+</text><text x="22" y="210" font-size="11" fill="#2f66d4" font-weight="700" text-anchor="middle">−</text>`;
  for(const r of BB.ROWS)h+=`<text x="17" y="${BB.ROWY[r]+2.6}" font-size="7" fill="#9b978a" text-anchor="middle" font-family="IBM Plex Sans">${r}</text><text x="654" y="${BB.ROWY[r]+2.6}" font-size="7" fill="#9b978a" text-anchor="middle" font-family="IBM Plex Sans">${r}</text>`;
  for(let c=1;c<=BB.COLS;c++)if(c===1||c%5===0)h+=`<text x="${BB.colX(c)}" y="41" font-size="6.5" fill="#9b978a" text-anchor="middle" font-family="IBM Plex Sans">${c}</text><text x="${BB.colX(c)}" y="174" font-size="6.5" fill="#9b978a" text-anchor="middle" font-family="IBM Plex Sans">${c}</text>`;
- for(const[k,o]of BB.HOLES)h+=`<rect x="${o.x-2.5}" y="${o.y-2.5}" width="5" height="5" rx=".7" fill="#d2cfc3"/><rect class="hole" x="${o.x-1.9}" y="${o.y-1.9}" width="3.8" height="3.8" rx=".4"/>`;
+ for(const[k,o]of BB.HOLES)h+=`<rect x="${o.x-2.6}" y="${o.y-2.6}" width="5.2" height="5.2" rx=".9" fill="#cbc8bb"/><rect x="${o.x-2.6}" y="${o.y+1.9}" width="5.2" height=".7" rx=".3" fill="#fffefa" opacity=".9"/><rect class="hole" x="${o.x-1.9}" y="${o.y-1.9}" width="3.8" height="3.8" rx=".4"/>`;
+ for(const[sx,sy]of[[18,208],[653,208],[18,-1],[653,-1]])h+=`<circle cx="${sx}" cy="${sy}" r="2.2" fill="#d8d5c9" stroke="#bdb9aa" stroke-width=".4"/>`;
+ h+=`<text x="336" y="105.2" font-size="5.5" fill="#a29e90" text-anchor="middle" letter-spacing="2" font-family="IBM Plex Sans" font-weight="600">CESIM  BREADBOARD  830</text>`;
  return h}
 
 /* ---------- two-leg parts (resistor, diode, LED, capacitors) ---------- */
