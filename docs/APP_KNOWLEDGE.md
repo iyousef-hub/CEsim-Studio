@@ -17,7 +17,7 @@ computer-engineering students (Taif University). Electron desktop app, 16 tools,
   `logic.html`, `bool.html`, `arch.html`, `hdl.html`, `asm.html`, `ino.html`, `diagram.html`, `soft.html`, `3d.html`,
   `system.html`, plus `studio.html` (launcher). Cores: `bb-core.js` (breadboard MNA simulator), `ino-core.js` (Arduino
   interpreter), `system-core.js`, `parts-extra.js`, `parts-lib.js`, `ms14.js` + `ms14-templates.js` (.ms14 import/export),
-  `vlsi-core.js`, `pcb-core.js`, `hdl-core.js`, `arch-core.js`, `asm-core.js` + `asm-dos.js`, `logic.js`, `boolmin.js`,
+  `vlsi-core.js`, `pcb-core.js`, `hdl-core.js`, `arch-core.js`, `asm-core.js` + `asm-debug.js` + `asm-dos.js`, `logic.js`, `boolmin.js`,
   `diagram.js` + `diagram-shapes*.js`, `soft-core.js`, `py-core.js`, `circuit-import.js` (.asc/.kicad_sch import).
 - The 3D tool is bundled: source in `src3d/` (three.js, three-bvh-csg) → `app/lib/3d.bundle.js`, built with
   `npm run build:3d` (run from the repo root). The bundle is committed. It imports `parts-extra.js`, so any new part with an
@@ -133,4 +133,5 @@ Downloads/CEsim Drone). Weapon-guidance/intercept designs were declined; the det
 - Breadboard wire shape: `WSHAPE` (localStorage `cesim.bb.wshape`), per wire `w.shape`, `wirePathD`/`autoMid` in `bb.html`.
 - Diagram connector `lp` (label position), `dbl` (double line), `nobg`.
 - Software design (`soft.html`) was not changed in 1.43.0.
+- 1.45.0: DEBUG command in the 8086 DOS prompt: `app/asm-debug.js` (`ASMDEBUG.create(ASM86, {readFile,writeFile})`, `feed(line)` returns the screen text, `prompt()`, `loadProgram(r,name)`); `asm-dos.js` has `startDebug`/`dbgLine`, the `dbg` input mode (also pasted multi-line scripts) and `C:\LABS` (LAB05..LAB16_6 from `ASM_EXAMPLES` entries named `Lab ...`). `A` remembers the typed source so `W` saves a runnable .COM.
 - 1.44.0: Breadboard wire types/width: `WTYPES`, `w.type`, `w.width`, toolbar #wireType/#wireWidth (localStorage cesim.bb.wtype/wwidth).
