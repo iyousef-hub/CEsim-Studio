@@ -6,21 +6,26 @@
 'use strict';
 const KEY = 'cesim.dos.disk', HKEY = 'cesim.dos.hist';
 const A = () => root.ASM86;
-let disk = null, cwd = [], screen = '', line = '', curPos = 0, hist = [], hpos = -1, echoOn = true, prog = null, copyCon = null, el = null, hooks = {}, batch = null;
+let dbg = null, disk = null, cwd = [], screen = '', line = '', curPos = 0, hist = [], hpos = -1, echoOn = true, prog = null, copyCon = null, el = null, hooks = {}, batch = null;
 
 /* ---------------- disk ---------------- */
+function labFolder() {
+  const ex = root.ASM_EXAMPLES || {}, f = { t: 'd', k: {} };
+  for (const k of Object.keys(ex)) { const m = k.match(/^Lab(?: Q(\d+)(?:-(\d))?)?: /); if (!m) continue; const n = m[1] ? (m[1].padStart(2, '0') + (m[2] ? '_' + m[2] : '')) : '05'; f.k['LAB' + n + '.ASM'] = { t: 'f', s: ex[k].replace(/\r?\n/g, '\r\n'), m: Date.now() }; }
+  return f;
+}
 function newDisk() {
   const d = { t: 'd', k: {} };
   const ex = root.ASM_EXAMPLES || {};
   const names = { 'Hello world (COM)': 'HELLO.ASM', 'Hello world (data and code segments)': 'HELLOEXE.ASM', 'Sum of an array': 'SUM.ASM', 'Factorial with recursion': 'FACT.ASM', 'Read your name': 'NAME.ASM', 'Bubble sort': 'BSORT.ASM', 'Reverse a string': 'REVERSE.ASM', 'Upper case typing': 'UPPER.ASM' };
   const ex1 = { t: 'd', k: {} };
   for (const [k, v] of Object.entries(names)) if (ex[k]) ex1.k[v] = { t: 'f', s: ex[k], m: Date.now() };
-  d.k.EXAMPLES = ex1;
-  d.k['README.TXT'] = { t: 'f', s: 'CEsim DOS\r\n\r\nType HELP for the commands.\r\nThe examples are in C:\\EXAMPLES. Try:\r\n  CD EXAMPLES\r\n  HELLO\r\n\r\nSAVE NAME.ASM saves the program in the editor here, ASM NAME.ASM\r\nassembles it to NAME.COM (or NAME.EXE), and typing NAME runs it.\r\nEDIT NAME.ASM opens a file in the editor.\r\n', m: Date.now() };
+  d.k.EXAMPLES = ex1; d.k.LABS = labFolder();
+  d.k['README.TXT'] = { t: 'f', s: 'CEsim DOS\r\n\r\nType HELP for the commands.\r\nThe examples are in C:\\EXAMPLES and the microprocessor lab programs in C:\\LABS.\r\nDEBUG starts the DEBUG tool. Try:\r\n  CD EXAMPLES\r\n  HELLO\r\n\r\nSAVE NAME.ASM saves the program in the editor here, ASM NAME.ASM\r\nassembles it to NAME.COM (or NAME.EXE), and typing NAME runs it.\r\nEDIT NAME.ASM opens a file in the editor.\r\n', m: Date.now() };
   d.k['AUTOEXEC.BAT'] = { t: 'f', s: '@ECHO OFF\r\nECHO Welcome to CEsim DOS. Type HELP for the commands.\r\n', m: Date.now() };
   return d;
 }
-function loadDisk() { try { const s = localStorage.getItem(KEY); if (s) { const d = JSON.parse(s); if (d && d.t === 'd') return d; } } catch (e) { } return newDisk(); }
+function loadDisk() { try { const s = localStorage.getItem(KEY); if (s) { const d = JSON.parse(s); if (d && d.t === 'd') { if (!d.k.LABS) d.k.LABS = labFolder(); return d; } } } catch (e) { } return newDisk(); }
 function saveDisk() { try { localStorage.setItem(KEY, JSON.stringify(disk)); } catch (e) { say('Disk full: the file could not be saved.'); } }
 const up = s => String(s || '').toUpperCase();
 function valid83(n) { return /^[A-Z0-9_$~!#%&'()@^{}\-]{1,8}(\.[A-Z0-9_$~!#%&'()@^{}\-]{0,3})?$/.test(n); }
@@ -51,6 +56,7 @@ function render() {
   if (!el) return;
   let tail;
   if (prog) { const c = prog.cpu; const pend = c.state === 'waiting' && c.waitKind === 'line' ? c.inQ.filter(k => k !== 13).reduce((a, k) => k === 8 ? a.slice(0, -1) : a + String.fromCharCode(k), '') : ''; tail = c.text.slice(prog.t0) + pend; }
+  else if (dbg) tail = dbg.prompt() + line;
   else if (copyCon) tail = line;
   else tail = (batch ? '' : prompt()) + line;
   const full = screen + tail;
@@ -67,7 +73,7 @@ const HELP = [
   ['DATE', 'Shows the date'], ['DEL', 'Deletes files (DEL *.COM)'], ['DIR', 'Lists the files in a folder (DIR /W for a wide list)'], ['ECHO', 'Shows a message, or turns command echo ON or OFF'],
   ['EDIT', 'Opens a file in the editor (EDIT HELLO.ASM)'], ['HELP', 'Shows this list'], ['MD', 'Makes a folder'], ['MEM', 'Shows the memory of the 8086'], ['RD', 'Removes an empty folder'],
   ['REN', 'Renames a file (REN OLD.ASM NEW.ASM)'], ['SAVE', 'Saves the program in the editor as a file here (SAVE HELLO.ASM)'], ['ASM', 'Assembles a file to .COM or .EXE (ASM HELLO.ASM)'],
-  ['TIME', 'Shows the time'], ['TREE', 'Shows the folders and files as a tree'], ['TYPE', 'Shows a text file'], ['VER', 'Shows the version'], ['VOL', 'Shows the disk label'],
+  ['DEBUG', 'Starts DEBUG (DEBUG HELLO.COM). Inside: A C D E F G H L M N P Q R S T U W, ? shows them'], ['TIME', 'Shows the time'], ['TREE', 'Shows the folders and files as a tree'], ['TYPE', 'Shows a text file'], ['VER', 'Shows the version'], ['VOL', 'Shows the disk label'],
   ['FORMAT C:', 'Clears the disk and puts the examples back'], ['EXIT', 'Goes back to the Console tab'],
   ['name', 'Runs NAME.COM, NAME.EXE, NAME.BAT or NAME.ASM (type its name, with or without the extension)']];
 function dir(args) {
@@ -149,6 +155,39 @@ function tick() {
 }
 function finish(msg) { const c = prog.cpu; out(c.text.slice(prog.t0)); if (!/\n$/.test(screen)) out('\n'); if (msg) say(msg); prog = null; if (batch) { stepBatch(); return; } render(); }
 function stepBatch() { while (batch && !prog) { if (batch.i >= batch.lines.length) { batch = null; break; } let l = batch.lines[batch.i++]; if (!l.trim()) continue; let silent = l.startsWith('@'); if (silent) l = l.slice(1); if (echoOn && !silent) say(prompt() + l); exec(l, true); } render(); }
+function dbgFiles() {
+  return {
+    readFile(name) {
+      const g = getNode(name); if (g.err || !g.node || g.node.t !== 'f') return null;
+      const f = g.node, ext = (g.n.split('.')[1] || '');
+      let src = f.src; if (ext === 'ASM' || ext === 'TXT') src = fileText(f);
+      if (src && (ext === 'COM' || ext === 'EXE' || ext === 'ASM')) { const r = A().assemble(src); if (r.ok) return { bytes: [], prog: r }; }
+      const bin = fileText(f); const bytes = []; for (let i = 0; i < bin.length; i++) bytes.push(bin.charCodeAt(i) & 255); return { bytes };
+    },
+    writeFile(name, bytes, src) {
+      const g = getNode(name); if (g.err) return g.err; if (!g.n || !valid83(g.n)) return 'Invalid file name';
+      let bin = ''; for (const b of bytes) bin += String.fromCharCode(b & 255);
+      const e = { t: 'f', b: btoa(bin), m: Date.now() }; if (src) e.src = src;
+      g.dir.k[g.n] = e; saveDisk(); return null;
+    }
+  };
+}
+function startDebug(arg) {
+  const d = root.ASMDEBUG.create(A(), dbgFiles());
+  if (arg) {
+    const g = getNode(arg); const nm = up(arg);
+    if (g.err || !g.node || g.node.t !== 'f') { say('File not found'); }
+    else {
+      const f = dbgFiles().readFile(arg);
+      if (f && f.prog) d.loadProgram(f.prog, nm); else if (f) { d.feed('n ' + arg); const o = d.feed('l'); if (o) out(o); }
+    }
+  } else d.feed('n ');
+  dbg = d;
+}
+function dbgLine(l) {
+  const o = dbg.feed(l); if (o) out(o);
+  if (dbg.quit) dbg = null;
+}
 function exec(cmdline, fromBatch) {
   const s = cmdline.trim(); if (!s) return;
   const m = s.match(/^([^\s\\/.]+(?:\.[^\s\\/]*)?|[A-Za-z]:|\.\.|\\)(.*)$/) || [s, s, ''];
@@ -184,6 +223,7 @@ function exec(cmdline, fromBatch) {
     case 'EDIT': { if (!rest) { say('Required parameter missing'); return; } let g = getNode(rest); if (g.err) { say(g.err); return; } if (!g.n || !valid83(g.n)) { say('Invalid file name'); return; } const text = g.node ? (g.node.s != null ? g.node.s : g.node.src || '') : ''; if (g.node && g.node.s == null && !g.node.src) { say('This file is a program and cannot be edited.'); return; } hooks.edit && hooks.edit(g.n, text.replace(/\r\n/g, '\n'), pathStr(g.p.concat(g.n))); say(g.node ? `${g.n} is open in the editor. SAVE ${g.n} puts your changes back here.` : `New file ${g.n} is open in the editor. SAVE ${g.n} keeps it here.`); return; }
     case 'SAVE': { let nm = rest || (hooks.name ? hooks.name() : 'PROGRAM'); nm = up(nm); if (!/\./.test(nm)) nm = nm.replace(/[^A-Z0-9_]/g, '').slice(0, 8) + '.ASM'; const g = getNode(nm); if (g.err) { say(g.err); return; } if (!valid83(g.n)) { say('Invalid file name (use up to 8 letters, a dot and up to 3)'); return; } const text = (hooks.source ? hooks.source() : '').replace(/\r?\n/g, '\r\n'); g.dir.k[g.n] = { t: 'f', s: text, m: Date.now() }; saveDisk(); say(`Saved ${g.n} (${text.length} bytes)`); return; }
     case 'ASM': case 'MASM': case 'TASM': case 'NASM': { if (!rest) { say('Required parameter missing (ASM HELLO.ASM)'); return; } assembleFile(args[0]); return; }
+    case 'DEBUG': startDebug(args[0]); return;
     case 'EXIT': hooks.exit && hooks.exit(); return;
   }
   const g = findProgram(cmd);
@@ -201,6 +241,7 @@ function key(e) {
     if (k == null) return; e.preventDefault(); const c = prog.cpu; c.key(k); if (c.state === 'waiting' && (c.waitKind === 'key' || k === 13)) requestAnimationFrame(tick); render(); return;
   }
   if (batch) return;
+  if (dbg && e.ctrlKey && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); say(dbg.prompt() + line + '^C'); line = ''; curPos = 0; render(); return; }
   if (copyCon) {
     if (e.key === 'F6' || (e.ctrlKey && (e.key === 'z' || e.key === 'Z'))) { e.preventDefault(); if (line) { copyCon.text += line + '\r\n'; out(line + '\n'); } out('^Z\n'); const { g, text } = copyCon; g.dir.k[g.n] = { t: 'f', s: text, m: Date.now() }; saveDisk(); say('        1 file(s) copied'); copyCon = null; line = ''; curPos = 0; render(); return; }
     if (e.key === 'Enter') { e.preventDefault(); copyCon.text += line + '\r\n'; out(line + '\n'); line = ''; curPos = 0; render(); return; }
@@ -208,7 +249,7 @@ function key(e) {
   if (e.ctrlKey && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); say(prompt() + line + '^C'); line = ''; curPos = 0; copyCon = null; render(); return; }
   if (e.ctrlKey || e.altKey) return;
   switch (e.key) {
-    case 'Enter': { e.preventDefault(); const l = line; say(prompt() + l); line = ''; curPos = 0; if (l.trim()) { hist.push(l); if (hist.length > 50) hist.shift(); try { localStorage.setItem(HKEY, JSON.stringify(hist)); } catch (x) { } } hpos = -1; exec(l); render(); return; }
+    case 'Enter': { e.preventDefault(); const l = line; if (dbg) { say(dbg.prompt() + l); line = ''; curPos = 0; dbgLine(l); render(); return; } say(prompt() + l); line = ''; curPos = 0; if (l.trim()) { hist.push(l); if (hist.length > 50) hist.shift(); try { localStorage.setItem(HKEY, JSON.stringify(hist)); } catch (x) { } } hpos = -1; exec(l); render(); return; }
     case 'Backspace': e.preventDefault(); if (curPos > 0) { line = line.slice(0, curPos - 1) + line.slice(curPos); curPos--; } break;
     case 'Delete': e.preventDefault(); line = line.slice(0, curPos) + line.slice(curPos + 1); break;
     case 'ArrowLeft': e.preventDefault(); curPos = Math.max(0, curPos - 1); break;
@@ -227,7 +268,7 @@ function key(e) {
 function init(host, h) {
   el = host; hooks = h || {}; disk = loadDisk(); try { hist = JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) { hist = []; }
   el.addEventListener('keydown', key);
-  el.addEventListener('paste', e => { const t = (e.clipboardData || window.clipboardData).getData('text'); if (!t) return; e.preventDefault(); if (prog) { for (const ch of t.replace(/\r?\n/g, '\r')) prog.cpu.key(ch.charCodeAt(0)); requestAnimationFrame(tick); render(); return; } const ls = t.split(/\r?\n/); line = line.slice(0, curPos) + ls[0] + line.slice(curPos); curPos += ls[0].length; render(); });
+  el.addEventListener('paste', e => { const t = (e.clipboardData || window.clipboardData).getData('text'); if (!t) return; e.preventDefault(); if (prog) { for (const ch of t.replace(/\r?\n/g, '\r')) prog.cpu.key(ch.charCodeAt(0)); requestAnimationFrame(tick); render(); return; } if (dbg) { const lns = t.replace(/\r?\n$/, '').split(/\r?\n/); lns[0] = line.slice(0, curPos) + lns[0] + line.slice(curPos); line = ''; curPos = 0; for (const l of lns) { if (!dbg) break; say(dbg.prompt() + l); dbgLine(l); } render(); return; } const ls = t.split(/\r?\n/); line = line.slice(0, curPos) + ls[0] + line.slice(curPos); curPos += ls[0].length; render(); });
   say('CEsim DOS version 1.0'); say('');
   const ae = disk.k['AUTOEXEC.BAT']; if (ae && ae.t === 'f') runProgram({ node: ae, n: 'AUTOEXEC.BAT' }, ''); else render();
 }
