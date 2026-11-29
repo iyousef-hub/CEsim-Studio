@@ -14,6 +14,8 @@ env:
 jobs:
   msix:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,3 +40,15 @@ jobs:
           name: store-msix
           path: dist-store/*.msix
           if-no-files-found: error
+      - name: Parts for the Partner Center upload (branch store-msix)
+        if: ${{ !inputs.test }}
+        shell: bash
+        run: |
+          mkdir parts && cd parts
+          split -b 20m -d -a 2 ../dist-store/*.msix part_
+          git init -q -b store-msix
+          git config user.name IYOUSEFHUB
+          git config user.email 279624446+iyousef-hub@users.noreply.github.com
+          git add .
+          git commit -q -m "Store package parts $VER"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-msix
