@@ -133,5 +133,6 @@ Downloads/CEsim Drone). Weapon-guidance/intercept designs were declined; the det
 - Breadboard wire shape: `WSHAPE` (localStorage `cesim.bb.wshape`), per wire `w.shape`, `wirePathD`/`autoMid` in `bb.html`.
 - Diagram connector `lp` (label position), `dbl` (double line), `nobg`.
 - Software design (`soft.html`) was not changed in 1.43.0.
+- 1.45.1: `loadProgram` puts a COM program in the default DEBUG segment (0B34).
 - 1.45.0: DEBUG command in the 8086 DOS prompt: `app/asm-debug.js` (`ASMDEBUG.create(ASM86, {readFile,writeFile})`, `feed(line)` returns the screen text, `prompt()`, `loadProgram(r,name)`); `asm-dos.js` has `startDebug`/`dbgLine`, the `dbg` input mode (also pasted multi-line scripts) and `C:\LABS` (LAB05..LAB16_6 from `ASM_EXAMPLES` entries named `Lab ...`). `A` remembers the typed source so `W` saves a runnable .COM.
 - 1.44.0: Breadboard wire types/width: `WTYPES`, `w.type`, `w.width`, toolbar #wireType/#wireWidth (localStorage cesim.bb.wtype/wwidth).
