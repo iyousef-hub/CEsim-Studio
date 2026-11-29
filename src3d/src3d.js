@@ -7,6 +7,10 @@ import { ThreeMFLoader } from 'three/examples/jsm/loaders/3MFLoader.js';
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js';
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js';
+import { PLYExporter } from 'three/examples/jsm/exporters/PLYExporter.js';
+import { initTools2 } from './tools2.js';
 import { SVGRenderer } from 'three/examples/jsm/renderers/SVGRenderer.js';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
@@ -532,7 +536,7 @@ if (PLIB) for (const e of PLIB.LIST) { if (BOARDS[e.name]) continue; const [w, d
 
 
 /* ---------------- document ---------------- */
-let objs = []; let sel = new Set(); const roots = new Map(); let undoStack = [], redoStack = []; let docName = 'Untitled';
+let T2 = null; let objs = []; let sel = new Set(); const roots = new Map(); let undoStack = [], redoStack = []; let docName = 'Untitled';
 let measures = []; let snapStep = 1; let units = 'mm'; let showGrid = true, showDims = true;
 const objGroup = new THREE.Group(); scene.add(objGroup);
 const holeMat = new THREE.MeshStandardMaterial({ color: '#8a96a8', transparent: true, opacity: 0.38, roughness: 0.4, depthWrite: false });
@@ -582,9 +586,9 @@ function applyObj(root, o) {
 function rebuildAll() {
   for (const [, r] of roots) objGroup.remove(r); roots.clear();
   for (const o of objs) { const r = buildRoot(o); roots.set(o.id, r); objGroup.add(r); }
-  updateSelectionVis(); refreshInspector(); updateTree();
+  updateSelectionVis(); refreshInspector(); updateTree(); T2 && T2.applyPrintMode();
 }
-function rebuildOne(o) { const old = roots.get(o.id); if (old) objGroup.remove(old); const r = buildRoot(o); roots.set(o.id, r); objGroup.add(r); updateSelectionVis(); }
+function rebuildOne(o) { const old = roots.get(o.id); if (old) objGroup.remove(old); const r = buildRoot(o); roots.set(o.id, r); objGroup.add(r); updateSelectionVis(); T2 && T2.applyPrintMode(); }
 function syncFromRoot(live) {
   if (tc.object && tc.object.userData.id) {
     const o = objs.find(x => x.id === tc.object.userData.id); if (!o) return; const r = tc.object;
@@ -661,7 +665,7 @@ function refreshInspector(onlyValues) {
   ${o.kind === 'ring' ? `<div class="row2"><label class="lbl">Inner %</label><input id="i-inner" type="number" min="5" max="95" value="${o.params.inner || 70}"></div>` : ''}
   ${o.kind === 'text' ? `<div class="row2"><label class="lbl">Text</label><input id="i-text" value="${String(o.params.text).replace(/"/g, '&quot;')}"></div>` : ''}
   <div class="row2" style="flex-wrap:wrap">${isBoard ? '<button class="btn pri" data-a="enc">Make enclosure…</button>' : ['box', 'roundbox', 'cylinder', 'hexprism'].includes(o.kind) ? '<button class="btn" data-a="shell">Make hollow…</button>' : ''}<button class="btn" data-a="array">Array…</button></div>
-  <div class="row2"><label class="lbl"><input type="checkbox" id="i-exp" ${o.exportable !== false ? 'checked' : ''}> Include in export</label></div>`;
+  <div class="row2"><label class="lbl"><input type="checkbox" id="i-exp" ${o.exportable !== false ? 'checked' : ''}> Include in export</label></div><div class="row2"><label class="lbl"><input type="checkbox" id="i-elec" ${T2 && T2.isElec(o) ? 'checked' : ''}> Electronic part (not printed)</label></div><div class="row2" style="flex-wrap:wrap"><button class="btn" data-a="holder">Holder / case…</button><button class="btn" data-a="helper">Add helper…</button></div>`;
   updateDims();
 }
 $('#insp').addEventListener('change', e => {
@@ -679,9 +683,10 @@ $('#insp').addEventListener('change', e => {
   else if (id === 'i-inner') o.params.inner = Math.max(5, Math.min(95, v));
   else if (id === 'i-text') { o.params.text = e.target.value || ' '; const g = new TextGeometry(o.params.text, { font: FONT, size: 10, depth: 3, curveSegments: 14, bevelEnabled: false }); g.computeBoundingBox(); const s3 = new THREE.Vector3(); g.boundingBox.getSize(s3); const h = o.size[1] / (o._th || s3.y); o.size = [s3.x * (o.size[1] / s3.y), o.size[1], o.size[2]]; }
   else if (id === 'i-exp') o.exportable = e.target.checked;
+  else if (id === 'i-elec') { o.elec = e.target.checked; T2.applyPrintMode(); }
   rebuildOne(o); refreshInspector(); updateTree();
 });
-$('#insp').addEventListener('click', e => { if (e.target.dataset.col) { pushUndo(); selected().forEach(o => { if (o.kind !== 'board') { o.color = e.target.dataset.col; rebuildOne(o) } }); refreshInspector(); updateTree(); return; } const a = e.target.dataset.a; if (!a) return; const s = selected(); if (a === 'solid' || a === 'hole') { pushUndo(); s.forEach(o => { if (o.kind !== 'board') { o.hole = a === 'hole'; rebuildOne(o) } }); refreshInspector(); updateTree(); } if (a === 'group') groupSel(); if (a === 'align') openAlign(); if (a === 'array') openArray(); if (a === 'shell') openShell(); if (a === 'enc') openEnclosure(); });
+$('#insp').addEventListener('click', e => { if (e.target.dataset.col) { pushUndo(); selected().forEach(o => { if (o.kind !== 'board') { o.color = e.target.dataset.col; rebuildOne(o) } }); refreshInspector(); updateTree(); return; } const a = e.target.dataset.a; if (!a) return; const s = selected(); if (a === 'solid' || a === 'hole') { pushUndo(); s.forEach(o => { if (o.kind !== 'board') { o.hole = a === 'hole'; rebuildOne(o) } }); refreshInspector(); updateTree(); } if (a === 'group') groupSel(); if (a === 'align') openAlign(); if (a === 'array') openArray(); if (a === 'shell') openShell(); if (a === 'enc') T2.openHolder(); if (a === 'holder') T2.openHolder(); if (a === 'helper') T2.openHelper(); });
 
 /* dimension labels (live W × D × H) */
 const dimEls = { w: $('#dim-w'), d: $('#dim-d'), h: $('#dim-h') };
@@ -859,7 +864,7 @@ function openShot3(btn) {
 }
 document.addEventListener('pointerdown', e => { const m = $('#shot3'); if (m && m.style.display === 'flex' && !e.target.closest('#shot3') && !e.target.closest('#v-shot')) m.style.display = 'none'; });
 function openExport3() {
-  dialog3('Export', Object.assign([{ k: 'fmt', l: 'Format', type: 'select', opts: [['stl', 'STL binary (3D printing)'], ['stla', 'STL text (ASCII)'], ['3mf', '3MF (slicers, keeps colors)'], ['obj', 'OBJ'], ['glb', 'GLB (3D viewers)'], ['png', 'PNG image'], ['jpg', 'JPG image'], ['webp', 'WebP image'], ['svg', 'SVG vector drawing'], ['csv', 'CSV report: sizes and measurements']], v: lastExp3.fmt || 'stl' }, { k: 'area', l: 'What to export', type: 'select', opts: [['all', 'Everything marked for export'], ['sel', 'Selection only']], v: lastExp3.area || 'all' }, { k: 'scale', l: 'Image size', type: 'select', opts: [['1', '1× window'], ['2', '2× window'], ['3', '3× window']], v: lastExp3.scale || '2' }], { okLabel: 'Export' }), v => { lastExp3 = v; exportAs(v.fmt, v); }, 'Boards are reference models and are skipped unless "Include in export" is ticked. Group holes with a solid first so they are cut.');
+  dialog3('Export', Object.assign([{ k: 'fmt', l: 'Format', type: 'select', opts: [['stl', 'STL binary (3D printing)'], ['stla', 'STL text (ASCII)'], ['3mf', '3MF (slicers, keeps colors)'], ['obj', 'OBJ'], ['glb', 'GLB (3D viewers, AR)'], ['gltf', 'glTF (text, web and Blender)'], ['ply', 'PLY (scanners, MeshLab)'], ['dxf', 'DXF (CAD drawing of front, top, right)'], ['zip', 'ZIP with STL, OBJ, PLY, 3MF, GLB, DXF'], ['sheet', 'Drawing sheet to print (PDF, SVG, PNG)…'], ['video', 'Video of all sides…'], ['png', 'PNG image'], ['jpg', 'JPG image'], ['webp', 'WebP image'], ['svg', 'SVG vector drawing'], ['csv', 'CSV report: sizes and measurements']], v: lastExp3.fmt || 'stl' }, { k: 'area', l: 'What to export', type: 'select', opts: [['all', 'Everything marked for export'], ['sel', 'Selection only']], v: lastExp3.area || 'all' }, { k: 'scale', l: 'Image size', type: 'select', opts: [['1', '1× window'], ['2', '2× window'], ['3', '3× window']], v: lastExp3.scale || '2' }, { k: 'noelec', l: 'Leave out electronic parts', type: 'check', v: lastExp3.noelec !== false }], { okLabel: 'Export' }), v => { lastExp3 = v; exportAs(v.fmt, v); }, 'Boards are reference models and are skipped unless "Include in export" is ticked. Group holes with a solid first so they are cut.');
 }
 let lastExp3 = {};
 function to3MF(list) {
@@ -974,8 +979,9 @@ function download(name, data, mime) {
 function b64FromBuf(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
 let filePath3 = null;
 async function saveProject(asNew) { const s = JSON.stringify({ format: 'CEsim3D', version: 1, name: docName, objs, measures: measures.map(m => ({ a: m.a, b: m.b })), env: env ? env.get() : undefined }); const N_ = window.cesimNative; if (N_ && N_.write && filePath3 && !asNew) { await N_.write(filePath3, s); toast('Saved ' + filePath3.split(/[\\/]/).pop()); } else if (N_ && N_.save) { const r = await N_.save(docName.replace(/[^\w.-]+/g, '_') + '.ce3d', s); if (r) { filePath3 = r; docName = r.split(/[\\/]/).pop().replace(/\.ce3d$/i, ''); toast('Saved ' + r.split(/[\\/]/).pop()); } } else download(docName.replace(/[^\w.-]+/g, '_') + '.ce3d', s, 'application/json'); dirtyTitle(false); try { localStorage.setItem('cesim3d.autosave', s) } catch (e) { } }
-function exportScene(onlySel) {
-  const pool = onlySel ? objs.filter(o => sel.has(o.id)) : objs.filter(o => o.exportable !== false);
+function exportScene(onlySel, noElec) {
+  const skipE = noElec || (T2 && T2.getPrint()); const el = o => T2 && T2.isElec(o);
+  const pool = (onlySel ? objs.filter(o => sel.has(o.id)) : objs.filter(o => o.exportable !== false)).filter(o => !(skipE && el(o)));
   const holesLeft = pool.filter(o => o.hole);
   const sc = new THREE.Scene();
   pool.filter(o => !o.hole).forEach(o => { const r = roots.get(o.id); r.updateMatrixWorld(true); r.traverse(m => { if (m.isMesh && !m.isInstancedMesh) { const g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld); const mm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: o.color })); mm.userData.color = o.color; sc.add(mm) } }) });
@@ -986,16 +992,47 @@ function exportScene(onlySel) {
 function exportAs(kind, opt = {}) {
   if (kind === 'jpg' || kind === 'webp' || kind === 'png') { const mime = 'image/' + (kind === 'jpg' ? 'jpeg' : kind); const url = renderClean(Math.max(1, +opt.scale || 1), cv => imageWithBg(cv, mime)); saveUrl(docName.replace(/[^\w.-]+/g, '_') + '.' + kind, url); return; }
   if (kind === 'svg') { download(docName.replace(/[^\w.-]+/g, '_') + '.svg', exportSVG3(), 'image/svg+xml'); return; }
+  if (kind === 'sheet') { T2.openSheet(); return; }
+  if (kind === 'video') { T2.openViews(); return; }
   if (kind === 'csv') { download(docName.replace(/[^\w.-]+/g, '_') + '_report.csv', csvReport(), 'text/csv'); return; }
   if (kind === 'png_old') { const sc0 = Math.max(1, +opt.scale || 1); const r = wrap.getBoundingClientRect(); renderer.setPixelRatio((window.devicePixelRatio || 1) * sc0); renderer.setSize(r.width, r.height, false); for (const [, h] of selBoxes) h.visible = false; tc.getHelper && (tc.getHelper().visible = false); gridGroup.visible = showGrid; renderer.render(scene, camera); const url = renderer.domElement.toDataURL('image/png'); renderer.setPixelRatio(window.devicePixelRatio || 1); resize(); for (const [, h] of selBoxes) h.visible = true; tc.getHelper && (tc.getHelper().visible = true); const nm = docName.replace(/[^\w.-]+/g, '_') + '.png'; if (window.cesimNative && window.cesimNative.saveBinary) window.cesimNative.saveBinary(nm, url.split(',')[1]); else { const a = document.createElement('a'); a.href = url; a.download = nm; a.click(); } return; }
-  const sc = exportScene(opt.area === 'sel'); if (!sc) return; const base = docName.replace(/[^\w.-]+/g, '_');
+  const sc = exportScene(opt.area === 'sel', opt.noelec); if (!sc) return; const base = docName.replace(/[^\w.-]+/g, '_');
   if (kind === 'stl') { const dv = new STLExporter().parse(sc, { binary: true }); download(base + '.stl', dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength)); }
   else if (kind === 'stla') download(base + '.stl', new STLExporter().parse(sc, { binary: false }), 'model/stl');
   else if (kind === '3mf') { sc.updateMatrixWorld(true); download(base + '.3mf', to3MF(sc.children.map(m => ({ mesh: m, color: m.userData.color || '#888888' })))); }
   else if (kind === 'obj') download(base + '.obj', new OBJExporter().parse(sc), 'text/plain');
+  else if (kind === 'ply') new PLYExporter().parse(sc, r => download(base + '.ply', r), { binary: true });
+  else if (kind === 'gltf') new GLTFExporter().parse(sc, r => download(base + '.gltf', JSON.stringify(r), 'model/gltf+json'), e => toast('Export failed: ' + e.message, true), { binary: false });
+  else if (kind === 'dxf') download(base + '.dxf', T2.toDXF(sc), 'application/dxf');
+  else if (kind === 'zip') exportZip(sc, base);
   else if (kind === 'glb') new GLTFExporter().parse(sc, r => download(base + '.glb', r), e => toast('Export failed: ' + e.message, true), { binary: true });
 }
-function importGeometryObject(name, g) {
+function exportZip(sc, base) {
+  const f = {}; const done = [];
+  const dv = new STLExporter().parse(sc, { binary: true }); f[base + '.stl'] = new Uint8Array(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength));
+  f[base + '.obj'] = strToU8(new OBJExporter().parse(sc)); sc.updateMatrixWorld(true); f[base + '.3mf'] = new Uint8Array(to3MF(sc.children.map(m => ({ mesh: m, color: m.userData.color || '#888888' })))); f[base + '.dxf'] = strToU8(T2.toDXF(sc)); f[base + '_report.csv'] = strToU8(csvReport());
+  done.push(new Promise(r => new PLYExporter().parse(sc, res => { f[base + '.ply'] = typeof res === 'string' ? strToU8(res) : new Uint8Array(res); r(); }, { binary: true })));
+  done.push(new Promise(r => new GLTFExporter().parse(sc, res => { f[base + '.glb'] = new Uint8Array(res); r(); }, () => r(), { binary: true })));
+  Promise.all(done).then(() => { download(base + '_all_formats.zip', zipSync(f).buffer); toast('Saved a ZIP with every format.'); });
+}
+function importGeometryObject(name, g, ext) {
+  g = ensureAttrs(g); g.computeBoundingBox(); const s0 = g.boundingBox.getSize(new THREE.Vector3()); const mx = Math.max(s0.x, s0.y, s0.z); const guess = mx < 2 ? '1000' : mx > 5000 ? '0.001' : '1';
+  const elecGuess = /pcb|board|arduino|raspberry|esp32|esp8266|sensor|module|motor|battery|chip|servo|display|lcd|oled|shield/i.test(name);
+  dialog3('Import ' + name, [
+    { k: 'u', l: 'Units in the file', type: 'select', opts: [['1', 'Millimetres'], ['10', 'Centimetres'], ['1000', 'Metres'], ['25.4', 'Inches'], ['0.001', 'Micrometres']], v: guess },
+    { k: 'pct', l: 'Extra scale (%)', v: 100, step: 5 },
+    { k: 'up', l: 'Which way is up', type: 'select', opts: [['z', 'Z is up (STL, CAD)'], ['y', 'Y is up (GLB, OBJ, game models)']], v: ['glb', 'gltf', 'obj'].includes(ext) ? 'y' : 'z' },
+    { k: 'elec', l: 'This is an electronic part (not printed)', type: 'check', v: elecGuess }],
+    v => finishImport(name, g, v), `Size in the file: ${s0.x.toFixed(2)} × ${s0.y.toFixed(2)} × ${s0.z.toFixed(2)}. Choose the units so the real size is right. You can still type the exact size afterwards.`);
+}
+function finishImport(name, g, v) {
+  g = g.clone(); if (v.up === 'y') g.rotateX(Math.PI / 2); const f = v.u * (v.pct || 100) / 100; g.scale(f, f, f);
+  const st = storeMeshGeom(g); pushUndo();
+  const o = { id: uidGen(), kind: 'mesh', name, color: PALETTE[colorIdx++ % PALETTE.length], hole: false, pos: [0, 0, 0], rot: [0, 0, 0], size: st.natural.slice(), natural: st.natural, geom: st.geom, exportable: true, elec: !!v.elec };
+  placeFree(o); objs.push(o); if (objs.length === 1) { docName = name; dirtyTitle(false); } rebuildOne(o); selectOnly(o.id); updateTree(); fitView([o]);
+  toast(`Imported ${name}: ${st.natural.map(x => x.toFixed(1)).join(' × ')} mm${v.elec ? ' (electronic part: hidden in print view)' : ''}`);
+}
+function importGeometryObjectOld(name, g) {
   g = ensureAttrs(g); const st = storeMeshGeom(g); pushUndo();
   const o = { id: uidGen(), kind: 'mesh', name, color: PALETTE[colorIdx++ % PALETTE.length], hole: false, pos: [0, 0, 0], rot: [0, 0, 0], size: st.natural.slice(), natural: st.natural, geom: st.geom, exportable: true };
   placeFree(o); objs.push(o); if (objs.length === 1) { docName = name; dirtyTitle(false); } rebuildOne(o); selectOnly(o.id); updateTree(); fitView([o]);
@@ -1014,10 +1051,12 @@ async function openFile(name, data) {
   try {
     if (ext === 'ce3d' || ext === 'json') { const o = JSON.parse(typeof data === 'string' ? data : new TextDecoder().decode(data)); if (o.format !== 'CEsim3D') throw new Error('Not a CEsim 3D file.'); pushUndo(); objs = o.objs; docName = o.name || base; clearMeasures(); (o.measures || []).forEach(m => addMeasure(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b))); sel.clear(); rebuildAll(); if (o.env && env) env.set(o.env); if (o.pack) { packObjs(objs, o.pack); rebuildAll(); } fitView(objs); dirtyTitle(false); return; }
     const buf = typeof data === 'string' ? new TextEncoder().encode(data).buffer : data;
-    if (ext === 'stl') importGeometryObject(base, new STLLoader().parse(buf));
-    else if (ext === 'obj') importGeometryObject(base, mergeObject3D(new OBJLoader().parse(new TextDecoder().decode(buf))));
-    else if (ext === '3mf') importGeometryObject(base, mergeObject3D(new ThreeMFLoader().parse(buf)));
-    else throw new Error('This format is not supported. Open .ce3d, .stl, .obj or .3mf.');
+    if (ext === 'stl') importGeometryObject(base, new STLLoader().parse(buf), ext);
+    else if (ext === 'obj') importGeometryObject(base, mergeObject3D(new OBJLoader().parse(new TextDecoder().decode(buf))), ext);
+    else if (ext === '3mf') importGeometryObject(base, mergeObject3D(new ThreeMFLoader().parse(buf)), ext);
+    else if (ext === 'ply') importGeometryObject(base, new PLYLoader().parse(buf), ext);
+    else if (ext === 'glb' || ext === 'gltf') { const gl = await new Promise((res, rej) => new GLTFLoader().parse(ext === 'gltf' ? new TextDecoder().decode(buf) : buf, '', res, rej)); importGeometryObject(base, mergeObject3D(gl.scene), ext); }
+    else throw new Error('This format is not supported. Open .ce3d, .stl, .obj, .3mf, .glb, .gltf or .ply.');
   } catch (err) { console.error(err); toast('Could not open ' + name + ': ' + err.message, true); }
 }
 window.cesimOpenText = (name, text, path) => { filePath3 = path && /\.ce3d$/i.test(path) ? path : null; openFile(name, text); };
@@ -1026,6 +1065,7 @@ $('#fileIn').addEventListener('change', async e => { for (const f of e.target.fi
 wrap.addEventListener('dragover', e => e.preventDefault());
 wrap.addEventListener('drop', async e => { e.preventDefault(); for (const f of e.dataTransfer.files) openFile(f.name, await f.arrayBuffer()); });
 
+T2 = initTools2({ objs: () => objs, roots, objGroup, scene, camera, renderer, controls, selBoxes, tc, selected, toast, dialog3, pushUndo, uidGen, storeMeshGeom, evalCSG, rbox, boxG, cylG, bboxOf, applyObj, rebuildAll, fitView, download, saveUrl, BOARDS, docName: () => docName, setSel: ids => { sel = new Set(ids); updateSelectionVis(); refreshInspector(); updateTree(); }, refreshSel: () => { updateSelectionVis(); } });
 /* ---------------- toolbar wiring ---------------- */
 const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
 on('#b-new', () => { if (objs.length && !confirmInline()) return; pushUndo(); objs = []; sel.clear(); clearMeasures(); docName = 'Untitled'; rebuildAll(); dirtyTitle(false); });
@@ -1033,7 +1073,7 @@ function confirmInline() { return true; }
 on('#b-open', () => $('#fileIn').click()); on('#b-import', () => $('#fileIn').click()); on('#b-save', saveProject);
 on('#b-undo', undo); on('#b-redo', redo); on('#b-group', groupSel); on('#b-ungroup', ungroupSel); on('#b-align', openAlign); on('#b-dup', duplicateSel); on('#b-del', deleteSel); on('#b-drop', dropToPlane);
 on('#b-mx', () => mirror('x')); on('#b-my', () => mirror('y')); on('#b-mz', () => mirror('z'));
-on('#b-array', openArray); on('#b-shell', openShell); on('#b-enc', openEnclosure);
+on('#b-array', openArray); on('#b-shell', openShell); on('#b-enc', () => T2.openHolder()); on('#b-helper', () => T2.openHelper()); on('#b-views', () => T2.openViews()); on('#b-sheet', () => T2.openSheet()); on('#b-print', () => T2.setPrintMode(!T2.getPrint()));
 on('#b-measure', () => setMode(mode === 'measure' ? 'select' : 'measure')); on('#b-clearm', () => { pushUndo(); clearMeasures() });
 on('#g-translate', () => setGizmo('translate')); on('#g-rotate', () => setGizmo('rotate')); on('#g-scale', () => setGizmo('scale'));
 on('#v-set', openSettings3); on('#v-shot', e => openShot3(e.currentTarget));
@@ -1086,4 +1126,4 @@ loop();
   rebuildAll(); dirtyTitle(false); fitView(objs);
   setInterval(() => { try { localStorage.setItem('cesim3d.autosave', JSON.stringify({ format: 'CEsim3D', name: docName, objs })) } catch (e) { } }, 4000);
 })();
-window.CE3D = { scene, camera, renderer, env: () => env, buildBoard, openSettings3, SET: () => SET, controls, csvReport, exportSVG3, openShot3, openArray, openShell, openEnclosure, buildEnclosure, BOARDS, to3MF, exportScene, copySel3, paste3, objs: () => objs, addPrimitive, addBoard, groupSel, selectOnly, exportAs, openFile, sel: () => sel, measure: (a, b) => addMeasure(new THREE.Vector3(...a), new THREE.Vector3(...b)), fitView };
+window.CE3D = { t2: () => T2, objsList: () => objs, openFile, scene, camera, renderer, env: () => env, buildBoard, openSettings3, SET: () => SET, controls, csvReport, exportSVG3, openShot3, openArray, openShell, openEnclosure, buildEnclosure, BOARDS, to3MF, exportScene, copySel3, paste3, objs: () => objs, addPrimitive, addBoard, groupSel, selectOnly, exportAs, openFile, sel: () => sel, measure: (a, b) => addMeasure(new THREE.Vector3(...a), new THREE.Vector3(...b)), fitView };
