@@ -266,11 +266,13 @@ New parts: RGB LED, PIR motion sensor, tilt switch and joystick. In the Arduino 
 
 The System model tool ties the other tools together. Give the project a name, choose a board (Uno, Nano, Mega, Leonardo, Micro, Pro Mini, Nano Every, ESP32, ESP32-S3, Pico, Pico W, Pico 2) and add parts from the list:
 
-- **Sensors:** soil moisture, rain, gas (MQ-2, MQ-3, MQ-4, MQ-7, MQ-135), flame, sound, light, Hall, line, water level, Sharp distance, current, NTC, UV, pulse, force, flex, pH, turbidity, IR obstacle, touch, reed, tilt, limit switch, radar, knock, door switch, ultrasonic, PIR, LM35, SHT31-D, MPU6050, LiDAR, thermal camera, microphone, joystick and more.
-- **Motors and outputs:** TT, N20, coreless, 370, 775, 280 and JGA25 gear motors, servos (MG90S, SG92R, DS3218, MG995), steppers, linear actuator, pumps, Peltier, laser, relay, drivers (L298N, DRV8833, TB6612, PCA9685), LED, buzzer, LCD and OLED.
+- **Computers:** Raspberry Pi 5 as a companion computer (joined to the board over serial) and the Raspberry Pi Camera Module 3 on its CSI ribbon.
+
+- **Sensors:** soil moisture, rain, gas (MQ-2, MQ-3, MQ-4, MQ-7, MQ-135), flame, sound, light, Hall, line, water level, Sharp distance, current, NTC, UV, pulse, force, flex, pH, turbidity, IR obstacle, touch, reed, tilt, limit switch, radar, knock, door switch, ultrasonic, JSN-SR04T waterproof ultrasonic, contact microphone, PIR, LM35, SHT31-D, MPU6050, LiDAR, thermal camera, microphone, joystick and more.
+- **Motors and outputs:** TT, N20, coreless, 370, 775, 280 JGA25 and JGB37-520 (with encoder) gear motors, servos (MG90S, SG92R, DS3218, MG995, MG996R), steppers, linear actuator, pumps, Peltier, laser, relay, drivers (L298N, DRV8833, TB6612, BTS7960 43 A, PCA9685), LED, buzzer, LCD and OLED.
 - **Communication:** GPS, Bluetooth, nRF24, RFID, SD card, RTC, keypad, ELRS and RC receivers, telemetry radio, FPV camera and video transmitter, WS2812 LEDs.
 - **Drone:** LiPo packs from 1S to 6S, ESCs from 6 A to 60 A, brushless motors from 0802 to 4114, power distribution board, flight controller, XT60 and finder buzzer.
-- **Power:** AA, AAA, C, D, 9 V, coin cells, 18650 and 21700 cells, packs and holders, NiMH, lead-acid, LiFePO4, power bank, solar panel, buck and boost converters, charger and BMS.
+- **Power:** AA, AAA, C, D, 9 V, coin cells, 18650 and 21700 cells, packs and holders, NiMH, lead-acid, LiFePO4 (12.8 V 20 Ah rover pack included), power bank, solar panel, buck and boost converters (5 V 10 A and 6 V 5 A included), fuse box with a 100 A main switch, wire junction, charger and BMS.
 - **Logic gates (VLSI):** NOT, NAND, NOR, AND, OR and XOR.
 
 Pins are joined for you: power and ground, I2C to the board's SDA and SCL, analog outputs to analog pins, servo and ESC signals to PWM pins, an ESC to its brushless motor, a driver or relay to its motor or pump, the flight controller to the ESCs and the receiver, the camera to the video transmitter, and the battery to what it feeds. Every link can be changed from a list, and the sketch is written from the parts (the first sensor drives the outputs, and the logic gates are tested through all their inputs).
@@ -279,8 +281,8 @@ Pins are joined for you: power and ground, I2C to the board's SDA and SCL, analo
 
 | Tool | What you get |
 |---|---|
-| Breadboard | The board, each part and every wire, with the sketch on the board, ready to run. Small parts sit on the breadboard (an LED gets its 220 Ω resistor), modules sit beside it, and logic gates become 74LS chips. |
-| Circuit | A schematic: a block for the board and each part, joined by net labels. |
+| Breadboard | The board, each part and every wire, with the sketch on the board, ready to run. Small parts sit on the breadboard (an LED gets its 220 Ω resistor), modules sit beside it, and logic gates become 74LS chips. A big project (8 modules or more) is laid out as a tidy harness: the modules stand in one row, each wire runs straight in its own lane, shared nets become buses with a junction at every tap, and ground is black, power red and 3.3 V orange. |
+| Circuit | A schematic: a block for the board and each part, joined by net labels. A big project is laid out in columns (sensors and computers, board, drivers, motors and outputs, power) with headings, on a sheet that grows to fit. |
 | Diagram | A block diagram: inputs on the left, outputs on the right, parts that send and receive below, batteries above, and parts driven by another part next to it. Each arrow points the way the signal goes; a part that sends and receives gets an arrow head at both ends. Battery power is drawn in dashed red. |
 | 3D | The 3D model of the board and every part, laid out side by side on the plate. |
 | Arduino | The sketch. |
@@ -304,7 +306,7 @@ One `.cesoft` file holds as many diagrams as you need, each on its own tab:
 
 ## Parts catalog
 
-592 real parts with their packages, pins and sizes, in Breadboard, Circuit, PCB and 3D:
+602 real parts with their packages, pins and sizes, in Breadboard, Circuit, PCB and 3D:
 
 - **Passive components:** resistors of every kind and size, chip sizes from 0201, networks and arrays, thermistors, varistors, potentiometers, capacitors (ceramic, film, electrolytic, tantalum, supercapacitors), inductors, transformers, crystals, resonators and oscillators.
 - **Discretes and protection:** rectifier, Schottky, zener, TVS and bridge diodes, BJTs, MOSFETs, IGBTs, SiC and GaN transistors, thyristors, relays, optocouplers and isolators, fuses and ESD protection.
@@ -439,7 +441,7 @@ The DOS machine uses the js-dos emulators package (DOSBox compiled to WebAssembl
 
 ### بالعربي
 
-**CEsim Studio** برنامج سطح مكتب فيه محاكي دوائر، ولوحة تجارب Breadboard تشتغل مباشرة، وتصميم لوحات PCB مع تصدير ملفات التصنيع، وتصميم شرائح VLSI بترانزستورات CMOS، ومحاكي دوائر رقمية وأدوات الجبر البولياني، ومحاكي Verilog مع عارض الإشارات، ومحاكي معمارية MIPS وRISC-V مع مسار البيانات والـ Pipeline، ومحاكي 8086 بلغة التجميع، ومحاكي Arduino بقطع افتراضية، وأداة رسم مخططات، وأداة System model تجمع مشروعك كامل (اللوحة والحساسات والمحركات والبطاريات وقطع الدرون والبوابات المنطقية) وتفتحه باسمه في البريدبورد والدوائر والدايقرام والـ 3D والأردوينو والـ VLSI، وأداة Software design لرسم كل مخططات UML ومخططات قواعد البيانات (Chen وCrow's foot وIDEF1X) مع تحويلها إلى SQL وكود والعكس، ومكتبة 592 قطعة حقيقية بأشكالها وأبعادها، وتصميم ثلاثي الأبعاد بقياسات حقيقية، وأداة تحول صورة الدائرة إلى دائرة قابلة للمحاكاة عن طريق ذكاء اصطناعي يشتغل على جهازك (Ollama). ويقدر يسجّل فيديو للدائرة وهي تشتغل، وفيه Bode Plotter وIV Analyzer وDC Sweep مع رسم النتائج وجداولها، وMonte Carlo، ومولد كلمات ومحلل منطقي، وحاسبات تصميم تبني الدائرة لك، ومولد تقارير معامل Word وPDF، ووضع الأعطال للمعلم، واختبارات، ولوحة Arduino Uno على البريدبورد، وجهاز DOS كامل، وتصدير المخطط إلى .asc و.kicad_sch، وفتح ملفات .ms14 و.asc و.kicad_sch و.gds و.cif و.sch وGerber و.hex و.COM، ووضع "اشرح لي"، وحركة التيار على الأسلاك، والحل اليدوي بطريقة جهود العقد، وسجل النسخ، ومكتبة 144 دائرة، والواجبات اللي تنصحح تلقائيًا، والكفاءة، ولوحات ESP32 وPico مع محركات وشاشات وحساسات وصوت على البريدبورد، ونسخة ويب تشتغل على الآيباد، وروابط مشاركة، ودمج تعديلات الزملاء، وتقدر تبني قطعك الخاصة من دائرة صغيرة ويتأكد منها البرنامج ويكتب جنبها Verified.
+**CEsim Studio** برنامج سطح مكتب فيه محاكي دوائر، ولوحة تجارب Breadboard تشتغل مباشرة، وتصميم لوحات PCB مع تصدير ملفات التصنيع، وتصميم شرائح VLSI بترانزستورات CMOS، ومحاكي دوائر رقمية وأدوات الجبر البولياني، ومحاكي Verilog مع عارض الإشارات، ومحاكي معمارية MIPS وRISC-V مع مسار البيانات والـ Pipeline، ومحاكي 8086 بلغة التجميع، ومحاكي Arduino بقطع افتراضية، وأداة رسم مخططات، وأداة System model تجمع مشروعك كامل (اللوحة والحساسات والمحركات والبطاريات وقطع الدرون والبوابات المنطقية) وتفتحه باسمه في البريدبورد والدوائر والدايقرام والـ 3D والأردوينو والـ VLSI، وأداة Software design لرسم كل مخططات UML ومخططات قواعد البيانات (Chen وCrow's foot وIDEF1X) مع تحويلها إلى SQL وكود والعكس، ومكتبة 602 قطعة حقيقية بأشكالها وأبعادها، وتصميم ثلاثي الأبعاد بقياسات حقيقية، وأداة تحول صورة الدائرة إلى دائرة قابلة للمحاكاة عن طريق ذكاء اصطناعي يشتغل على جهازك (Ollama). ويقدر يسجّل فيديو للدائرة وهي تشتغل، وفيه Bode Plotter وIV Analyzer وDC Sweep مع رسم النتائج وجداولها، وMonte Carlo، ومولد كلمات ومحلل منطقي، وحاسبات تصميم تبني الدائرة لك، ومولد تقارير معامل Word وPDF، ووضع الأعطال للمعلم، واختبارات، ولوحة Arduino Uno على البريدبورد، وجهاز DOS كامل، وتصدير المخطط إلى .asc و.kicad_sch، وفتح ملفات .ms14 و.asc و.kicad_sch و.gds و.cif و.sch وGerber و.hex و.COM، ووضع "اشرح لي"، وحركة التيار على الأسلاك، والحل اليدوي بطريقة جهود العقد، وسجل النسخ، ومكتبة 144 دائرة، والواجبات اللي تنصحح تلقائيًا، والكفاءة، ولوحات ESP32 وPico مع محركات وشاشات وحساسات وصوت على البريدبورد، ونسخة ويب تشتغل على الآيباد، وروابط مشاركة، ودمج تعديلات الزملاء، وتقدر تبني قطعك الخاصة من دائرة صغيرة ويتأكد منها البرنامج ويكتب جنبها Verified.
 النسخ متوفرة للماك (Apple Silicon) والويندوز واللينكس من صفحة **Releases**.
 
 BY. YOUSEF A.ALGHAMDI
