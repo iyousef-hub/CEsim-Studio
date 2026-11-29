@@ -133,3 +133,4 @@ Downloads/CEsim Drone). Weapon-guidance/intercept designs were declined; the det
 - Breadboard wire shape: `WSHAPE` (localStorage `cesim.bb.wshape`), per wire `w.shape`, `wirePathD`/`autoMid` in `bb.html`.
 - Diagram connector `lp` (label position), `dbl` (double line), `nobg`.
 - Software design (`soft.html`) was not changed in 1.43.0.
+- 1.44.0: Breadboard wire types/width: `WTYPES`, `w.type`, `w.width`, toolbar #wireType/#wireWidth (localStorage cesim.bb.wtype/wwidth).
