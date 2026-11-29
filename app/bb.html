@@ -42,6 +42,7 @@
 .fld input[type=range]{flex:1;accent-color:var(--accent)}
 .btn{height:26px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--text);cursor:pointer;font:12px var(--font)}.btn:hover{background:var(--hover)}.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}.btn.red{color:#b3261e}
 .rd{font:12px var(--mono);margin-top:6px;line-height:1.6}.rd span{color:var(--dim);font-family:var(--font)}
+.pinfo{font-size:12px;line-height:1.5}.pinfo p{margin:5px 0 2px}.pinfo ul,.pwhy ol{margin:2px 0 4px;padding-left:18px}.pinfo li{margin:2px 0}.pwhy{margin-top:4px;padding:5px 8px;background:#fff6e5;border:1px solid #f0d9a8;border-radius:4px;font-size:11.5px;line-height:1.45;color:#5a4300}.pwhy div{margin:0}
 .prob{display:flex;gap:8px;padding:6px 8px;border-radius:5px;cursor:pointer;font-size:12px;line-height:1.45}.prob:hover{background:#fff}.prob i{font-style:normal;flex:none}.prob.w i{color:#b07b00}.prob.e i{color:#c62828}
 .note{font-size:12px;line-height:1.5;color:#33404f}
 #statusbar{display:flex;align-items:center;gap:16px;padding:0 12px;background:var(--panel);border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden}
@@ -85,7 +86,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <input type="file" id="fileIn" accept=".cebb,.json" hidden>
 <script src="ino-core.js"></script>
 <script src="py-core.js"></script>
-<script src="parts-extra.js"></script><script src="parts-lib.js"></script>
+<script src="parts-extra.js"></script><script src="parts-lib.js"></script><script src="parts-info.js"></script>
 <script src="bb-core.js"></script>
 <script src="bb-examples.js"></script>
 <script src="bb-art.js"></script>
@@ -294,7 +295,7 @@ const THUMBS={};
 function buildPalette(){const q=($('#pq')&&$('#pq').value||'').trim().toLowerCase();let h=`<div id="psearch"><input id="pq" type="search" placeholder="Search parts, boards and sensors" autocomplete="off" value="${esc(q)}"></div>`;let any=0;
  for(const[g,items]of PAL){const vis=items.filter(t=>{if(!q)return true;const L=BB.LIB[t];return(L.name+' '+t+' '+g+' '+(KEYW[t]||'')).toLowerCase().includes(q)});if(!vis.length)continue;any+=vis.length;
   const lazy=LAZY.has(g)&&!q&&!OPENG.has(g);h+=`<details class="pg" data-g="${esc(g)}" ${lazy?'':'open'}><summary>${g}<span>${vis.length}</span></summary><div class="pgrid">`;
-  if(!lazy)for(const t of vis){const L=BB.LIB[t];if(!THUMBS[t])THUMBS[t]=thumbSVG(t);const nm=L.name.replace(/ \(.*\)$/,'').replace(' · ',' ').replace(/ board$/,'');h+=`<button class="pi" data-type="${t}" title="${esc(L.name)}">${THUMBS[t]}<span>${esc(nm)}</span></button>`}h+='</div></details>'}
+  if(!lazy)for(const t of vis){const L=BB.LIB[t];if(!THUMBS[t])THUMBS[t]=thumbSVG(t);const nm=L.name.replace(/ \(.*\)$/,'').replace(' · ',' ').replace(/ board$/,'');h+=`<button class="pi" data-type="${t}" title="${esc(L.name)}${window.PINFO?' — '+esc(PINFO.get(t,L.name,L.x&&L.x.group||'').what):''}">${THUMBS[t]}<span>${esc(nm)}</span></button>`}h+='</div></details>'}
  if(!any)h+=`<div id="pnone">No parts match “${esc(q)}”.</div>`;
  $('#pal').innerHTML=h;$('#pal').querySelectorAll('details[data-g]').forEach(d=>d.addEventListener('toggle',()=>{const g=d.dataset.g;if(d.open&&LAZY.has(g)&&!OPENG.has(g)){OPENG.add(g);const sc=$('#pal').scrollTop;buildPalette();$('#pal').scrollTop=sc}}));const inp=$('#pq');inp.oninput=()=>{const pos=inp.selectionStart;buildPalette();const i2=$('#pq');i2.focus();i2.setSelectionRange(pos,pos)};inp.onkeydown=e=>{if(e.key==='Escape'){inp.value='';buildPalette()}else if(e.key==='Enter'){const f=$('#pal .pi');if(f)startPlacing(f.dataset.type)}e.stopPropagation()}}
 function showTab(t){const parts=t==='parts';$('#tbParts').classList.toggle('on',parts);$('#tbDet').classList.toggle('on',!parts);$('#pal').hidden=!parts;$('#side').hidden=parts}
@@ -452,12 +453,26 @@ function renderSide(){const el=$('#side');const fa=document.activeElement;if(fa&
  else if(ST.sel&&ST.sel.wire!=null){const w=ST.doc.wires[ST.sel.wire];if(w){const ha=BB.HOLES.get(BB.key(...w.a)),hb=BB.HOLES.get(BB.key(...w.b));h+=`<h3>Selected</h3><div class="card"><b>Wire</b><div class="sub">${ha?ha.name:'terminal'} → ${hb?hb.name:'terminal'}</div><div class="fld"><label>Colour</label><select id="fWcol">${Object.keys(WCOL).map(c=>`<option ${c===w.color?'selected':''}>${c}</option>`).join('')}</select></div><div class="fld"><button class="btn red" id="fDel">Delete</button></div></div>`}}
  // problems
  const probs=[];const con=getCon();for(const pt of ST.doc.parts){if(BB.LIB[pt.type].offboard)continue;BB.legsOf(pt).forEach(([x,y],i)=>{if(!BB.HOLES.has(BB.key(x,y))&&!onWireEnd(x,y))probs.push({e:1,id:pt.id,msg:`${BB.LIB[pt.type].name.split(' · ')[0]}: leg ${BB.LIB[pt.type].pins?BB.LIB[pt.type].pins[i]:i+1} is not in a hole`})})}
- if(s)for(const w of s.warn.values())probs.push({e:0,id:w.part,msg:w.msg});
+ if(s)for(const w of s.warn.values())probs.push({e:0,id:w.part,msg:w.msg,kind:w.kind});
+ for(const c of circuitChecks())probs.push(c);
  if(!ST.doc.parts.some(x=>x.type==='battery'||x.type==='supply'||BB.LIB[x.type].mcu)&&ST.doc.parts.length)probs.push({e:0,msg:'There is no battery or power supply'});
- h+=`<h3>Problems ${probs.length?`(${probs.length})`:''}</h3>`+(probs.length?probs.map(q=>`<div class="prob ${q.e?'e':'w'}" data-id="${q.id||''}"><i>${q.e?'●':'▲'}</i><span>${esc(q.msg)}</span></div>`).join(''):'<div class="sub" style="padding:2px 4px;color:var(--dim)">No problems found.</div>');
+ {const pp=selPart();if(pp&&window.PINFO){const L=BB.LIB[pp.type];h+=`<h3>About this part</h3><div class="card">${PINFO.html(PINFO.get(pp.type,L.name,L.x&&L.x.group||''))}</div>`}}
+ h+=`<h3>Problems ${probs.length?`(${probs.length})`:''}</h3>`+(probs.length?probs.map(q=>`<div class="prob ${q.e?'e':'w'}" data-id="${q.id||''}"><i>${q.e?'●':'▲'}</i><span>${esc(q.msg)}${q.kind&&window.PINFO?PINFO.explainHtml(q.kind):''}${q.fix?`<div class="pwhy"><b>How to fix:</b> ${esc(q.fix)}</div>`:''}</span></div>`).join(''):'<div class="sub" style="padding:2px 4px;color:var(--dim)">No problems found.</div>');
  if(ST.note)h+=`<h3>About this example</h3><div class="card note">${esc(ST.note)}</div>`;
  if(!p&&!(ST.sel&&ST.sel.wire!=null))h+=`<h3>How to use</h3><div class="card note">Drag a part from the left onto the board: its legs go into the holes. The five holes of each column (a–e and f–j) are connected, and so is each power rail. Press <b>W</b> to draw wires. Hover a hole to see which holes it connects to. Press <b>F5</b> to run.</div>`;
  el.innerHTML=h;bindSide()}
+
+/* quick circuit check: finds the usual beginner mistakes and says how to fix them */
+function circuitChecks(){const out=[];if(!ST.doc||!ST.doc.parts.length)return out;let con;try{con=getCon()}catch(e){return out}
+ const parts=ST.doc.parts,L=t=>BB.LIB[t],on=pt=>!L(pt.type).offboard;
+ const netsOf=pt=>BB.legsOf(pt).map(([x,y])=>netKey(con,x,y));
+ const resistors=parts.filter(x=>x.type==='resistor');
+ for(const led of parts.filter(x=>x.type==='led'||x.type==='rgbled')){if(!on(led))continue;const n=netsOf(led);const hasR=resistors.some(r=>netsOf(r).some(k=>n.includes(k)))||parts.some(x=>L(x.type).mcu||/driver|ledr/i.test(x.type));
+  if(!hasR)out.push({e:0,id:led.id,msg:'This LED has no resistor next to it.',fix:'Put a 220 Ω to 1 kΩ resistor in series with the LED, or it will burn out.'})}
+ const hasPower=parts.some(x=>x.type==='battery'||x.type==='supply'||L(x.type).mcu);
+ for(const m of parts.filter(x=>L(x.type).mcu)){const st=ST.sim&&ST.sim.state[m.id];if(st&&st.err)out.push({e:1,id:m.id,msg:'The sketch has an error: '+st.err,fix:'Read the line number in the message, fix the sketch in the Code box and upload again.'})}
+ const leds=parts.filter(x=>x.type==='led').length;if(leds>0&&!hasPower)out.push({e:0,msg:'No power source: the LED has nothing to light it.',fix:'Add a battery or a supply, or a board, and wire + and − to the rails.'});
+ return out}
 function bindSide(){const p=selPart();const on=(id,ev,f)=>{const e=$(id);if(e)e.addEventListener(ev,f)};
  on('#fOhm','change',e=>{const v=BB.parseValue(e.target.value);if(!(v>0)){toast('Write a value like 220, 4.7k or 1M',true);renderSide();return}snapshot();p.props.ohms=v;changed(false)});
  on('#fFar','change',e=>{const v=BB.parseValue(e.target.value);if(!(v>0)){toast('Write a value like 100n, 10u or 470u',true);renderSide();return}snapshot();p.props.farads=v;changed(false)});
@@ -548,7 +563,7 @@ function showRef(){const o=document.createElement('div');o.className='ov';o.inne
 window.addEventListener('beforeunload',()=>{try{localStorage.setItem('cesim.bb.doc',JSON.stringify({name:ST.name,doc:JSON.parse(docText())}))}catch(e){}});
 let svT=null;function saveLocal(){clearTimeout(svT);svT=setTimeout(()=>{try{localStorage.setItem('cesim.bb.doc',JSON.stringify({name:ST.name,doc:JSON.parse(docText())}))}catch(e){}},400)}
 window.addEventListener('resize',()=>{});
-function start(){drawBoard();buildPalette();applyView();let d=null;if(!/blank/.test(location.search)){try{d=JSON.parse(localStorage.getItem('cesim.bb.doc')||'null')}catch(e){}}
+function start(){drawBoard();buildPalette();applyView();setTimeout(()=>{try{fit()}catch(e){}},60);let d=null;if(!/blank/.test(location.search)){try{d=JSON.parse(localStorage.getItem('cesim.bb.doc')||'null')}catch(e){}}
  if(d&&d.doc){ST.doc={parts:d.doc.parts||[],wires:d.doc.wires||[]};ST.note=d.doc.note||'';setName(d.name)}else{const e=BB_EXAMPLES.EX['LED and resistor']();ST.doc={parts:e.parts,wires:e.wires};ST.note=e.note;setName('led_and_resistor')}
  render();renderSide();hint('');requestAnimationFrame(fit)}
 window.CEB={ST,toggleRun,loadDoc,render,fit,get sim(){return ST.sim},setTool,startPlacing,undo};

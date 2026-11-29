@@ -12,6 +12,9 @@ import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import fontJson from 'three/examples/fonts/helvetiker_bold.typeface.json';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { initEnvironment } from './env.js';
 import { Brush, Evaluator, ADDITION, SUBTRACTION } from 'three-bvh-csg';
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 
@@ -23,33 +26,48 @@ THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 const $ = s => document.querySelector(s);
 const FONT = new FontLoader().parse(fontJson);
 const PALETTE = ['#2f6fdb', '#f08a24', '#2bb673', '#e8c32a', '#8e5bd6', '#19a7b5', '#e0483e', '#6b7a8f'];
+/* a wider set of colours for the quick swatches */
+const PALETTE_MORE = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#10b981', '#14b8a6', '#06b6d4', '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e', '#7c2d12', '#78350f', '#a16207', '#365314', '#134e4a', '#1e3a8a', '#4c1d95', '#ffffff', '#e5e7eb', '#9ca3af', '#4b5563', '#1f2937', '#111111', '#d6b98c', '#c0c0c8'];
+const MATERIALS = { plastic: { r: 0.42, m: 0.0, cc: 0.35 }, matte: { r: 0.9, m: 0.0, cc: 0 }, glossy: { r: 0.12, m: 0.0, cc: 1 }, metal: { r: 0.28, m: 1.0, cc: 0 }, brushed: { r: 0.5, m: 0.9, cc: 0 }, rubber: { r: 0.95, m: 0.0, cc: 0 }, glass: { r: 0.05, m: 0.0, cc: 1, glass: true } };
 let colorIdx = 0;
 const uidGen = () => 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const toast = (m, err) => { const d = document.createElement('div'); d.className = 'toast' + (err ? ' err' : ''); d.textContent = m; document.body.appendChild(d); setTimeout(() => d.remove(), err ? 5000 : 2600); };
 
 /* ---------------- scene ---------------- */
 const wrap = $('#view');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(window.devicePixelRatio || 1);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+const PR = () => Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+renderer.setPixelRatio(PR());
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 wrap.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#eef2f7');
 const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 20000);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const roomEnvTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = roomEnvTex; scene.environmentIntensity = 0.55;
 camera.position.set(170, -230, 190);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
 controls.enableDamping = true; controls.dampingFactor = 0.15; controls.screenSpacePanning = true;
 controls.target.set(0, 0, 0);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(150, -200, 300); scene.add(sun);
-const sun2 = new THREE.DirectionalLight(0xffffff, 0.5); sun2.position.set(-200, 150, 120); scene.add(sun2);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.9); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(150, -200, 300); scene.add(sun); scene.add(sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(Math.min(4096, renderer.capabilities.maxTextureSize), Math.min(4096, renderer.capabilities.maxTextureSize)); sun.shadow.bias = -0.0003; sun.shadow.radius = 3.5; sun.shadow.blurSamples = 16;
+const sun2 = new THREE.DirectionalLight(0xffffff, 0.45); sun2.position.set(-200, 150, 120); scene.add(sun2);
+const SUN_DEFAULT = new THREE.Vector3(150, -200, 300).normalize();
+/* keep the shadow camera fitted around the objects */
+function fitShadow() { const b = new THREE.Box3().setFromObject(objGroup); if (b.isEmpty()) { b.min.set(-60, -60, 0); b.max.set(60, 60, 30); } const c = b.getCenter(new THREE.Vector3()); const R = Math.max(40, b.getBoundingSphere(new THREE.Sphere()).radius * 1.35); const d = sun.position.clone().sub(sun.target.position).normalize(); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(d, R * 4); const sc = sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = R * 0.5; sc.far = R * 9; sc.updateProjectionMatrix(); sun.shadow.normalBias = R * 0.0025; }
 
 let WP = { w: 300, h: 200 };
 let gridGroup = new THREE.Group(); scene.add(gridGroup);
 function buildGrid() {
   gridGroup.clear();
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(WP.w, WP.h), new THREE.MeshBasicMaterial({ color: '#dfe8f3', side: THREE.DoubleSide }));
-  plate.position.z = -0.05; gridGroup.add(plate);
+  plate.position.z = -0.05; plate.userData.plate = true; gridGroup.add(plate);
+  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(WP.w * 3, WP.h * 3), new THREE.ShadowMaterial({ opacity: 0.28 })); catcher.position.z = 0.01; catcher.receiveShadow = true; catcher.userData.catcher = true; gridGroup.add(catcher);
   const minor = [], major = [];
   for (let x = -WP.w / 2; x <= WP.w / 2 + 1e-6; x += 1) (Math.round(x) % 10 === 0 ? major : minor).push(x, -WP.h / 2, 0, x, WP.h / 2, 0);
   for (let y = -WP.h / 2; y <= WP.h / 2 + 1e-6; y += 1) (Math.round(y) % 10 === 0 ? major : minor).push(-WP.w / 2, y, 0, WP.w / 2, y, 0);
@@ -65,13 +83,15 @@ buildGrid();
 /* ---------------- control settings (saved) ---------------- */
 const SET_DEF = { zoom: 1, rotate: 1, pan: 1, invert: false, toCursor: true, damping: true, buttons: 'rmb', rotSnap: 15, gridW: 300, gridH: 200, bg: '#eef2f7', axes: true };
 let SET = Object.assign({}, SET_DEF); try { Object.assign(SET, JSON.parse(localStorage.getItem('cesim3d.settings') || '{}')); } catch (e) { }
+let env = null;
+function applyBg() { if (env && env.isActive()) return; scene.background = new THREE.Color(SET.bg); }
 function applySettings() {
   controls.zoomSpeed = (SET.invert ? -1 : 1) * SET.zoom; controls.rotateSpeed = SET.rotate; controls.panSpeed = SET.pan;
   controls.zoomToCursor = !!SET.toCursor; controls.enableDamping = !!SET.damping;
   controls.mouseButtons = SET.buttons === 'mmb' ? { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN } : { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
   try { tc.setRotationSnap(SET.rotSnap > 0 ? THREE.MathUtils.degToRad(SET.rotSnap) : null); } catch (e) { }
   if (WP.w !== SET.gridW || WP.h !== SET.gridH) { WP = { w: SET.gridW, h: SET.gridH }; buildGrid(); }
-  scene.background = new THREE.Color(SET.bg);
+  applyBg();
   gridGroup.children.forEach(c => { if (c.isLine && !c.isLineSegments) c.visible = !!SET.axes; });
   try { localStorage.setItem('cesim3d.settings', JSON.stringify(SET)); } catch (e) { }
 }
@@ -106,19 +126,36 @@ function unitGeom(o) {
   const key = o.kind + JSON.stringify(p);
   if (unitCache.has(key)) return unitCache.get(key);
   let g;
-  const sides = Math.max(3, Math.min(128, +p.sides || 48));
+  const sides = Math.max(3, Math.min(256, +p.sides || 72));
   switch (o.kind) {
     case 'box': g = new THREE.BoxGeometry(1, 1, 1); break;
     case 'cylinder': g = new THREE.CylinderGeometry(0.5, 0.5, 1, sides).rotateX(Math.PI / 2); break;
     case 'cone': g = new THREE.CylinderGeometry(0, 0.5, 1, sides).rotateX(Math.PI / 2); break;
-    case 'sphere': g = new THREE.SphereGeometry(0.5, Math.max(16, sides), Math.max(12, sides / 2)); break;
+    case 'sphere': g = new THREE.SphereGeometry(0.5, Math.max(64, sides), Math.max(40, Math.round(sides / 2))); break;
     case 'pyramid': g = new THREE.ConeGeometry(0.7071, 1, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2); break;
-    case 'torus': g = new THREE.TorusGeometry(1, 0.32, 24, Math.max(24, sides)); break;
+    case 'torus': g = new THREE.TorusGeometry(1, 0.32, 48, Math.max(72, sides)); break;
     case 'ring': { const sh = new THREE.Shape(); sh.absarc(0, 0, 0.5, 0, Math.PI * 2, false); const h = new THREE.Path(); h.absarc(0, 0, 0.5 * (+p.inner || 70) / 100, 0, Math.PI * 2, true); sh.holes.push(h); g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: sides }); break; }
     case 'wedge': { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(1, 0); sh.lineTo(0, 1); sh.lineTo(0, 0); g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false }).rotateX(Math.PI / 2); break; }
     case 'hexprism': g = new THREE.CylinderGeometry(0.5, 0.5, 1, 6).rotateX(Math.PI / 2); break;
-    case 'roundbox': { const r = 0.12; const sh = new THREE.Shape(); sh.moveTo(-0.5 + r, -0.5); sh.lineTo(0.5 - r, -0.5); sh.quadraticCurveTo(0.5, -0.5, 0.5, -0.5 + r); sh.lineTo(0.5, 0.5 - r); sh.quadraticCurveTo(0.5, 0.5, 0.5 - r, 0.5); sh.lineTo(-0.5 + r, 0.5); sh.quadraticCurveTo(-0.5, 0.5, -0.5, 0.5 - r); sh.lineTo(-0.5, -0.5 + r); sh.quadraticCurveTo(-0.5, -0.5, -0.5 + r, -0.5); g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 8 }); break; }
-    case 'text': g = new TextGeometry(String(p.text || 'CE'), { font: FONT, size: 10, depth: 3, curveSegments: 6, bevelEnabled: false }); break;
+    case 'roundbox': { const r = 0.12; const sh = new THREE.Shape(); sh.moveTo(-0.5 + r, -0.5); sh.lineTo(0.5 - r, -0.5); sh.quadraticCurveTo(0.5, -0.5, 0.5, -0.5 + r); sh.lineTo(0.5, 0.5 - r); sh.quadraticCurveTo(0.5, 0.5, 0.5 - r, 0.5); sh.lineTo(-0.5 + r, 0.5); sh.quadraticCurveTo(-0.5, 0.5, -0.5, 0.5 - r); sh.lineTo(-0.5, -0.5 + r); sh.quadraticCurveTo(-0.5, -0.5, -0.5 + r, -0.5); g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 16 }); break; }
+
+    case 'capsule': g = new THREE.CapsuleGeometry(0.5, 1, 24, Math.max(48, sides)).rotateX(Math.PI / 2); break;
+    case 'dome': { const a = new THREE.SphereGeometry(0.5, Math.max(64, sides), 32, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).toNonIndexed(); const b = new THREE.CircleGeometry(0.5, Math.max(64, sides)).rotateX(Math.PI).toNonIndexed(); g = mergeGeometries([a, b]); break; }
+    case 'elbow': g = new THREE.TorusGeometry(1, 0.28, 40, 72, Math.PI / 2); break;
+    case 'octa': g = new THREE.OctahedronGeometry(0.5, 0).rotateX(Math.PI / 2); break;
+    case 'icosa': g = new THREE.IcosahedronGeometry(0.5, 0); break;
+    case 'dodeca': g = new THREE.DodecahedronGeometry(0.5, 0); break;
+    case 'triprism': g = new THREE.CylinderGeometry(0.5, 0.5, 1, 3).rotateX(Math.PI / 2); break;
+    case 'spring': { const pts = []; const turns = 7, N = 420; for (let i = 0; i <= N; i++) { const t = i / N; const a = t * turns * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 0.5, Math.sin(a) * 0.5, t * 2)); } g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), N * 2, 0.07, 14, false); break; }
+    case 'star': { const sh = new THREE.Shape(); const n = 5; for (let i = 0; i < n * 2; i++) { const r = i % 2 ? 0.2 : 0.5; const a = Math.PI / 2 + i * Math.PI / n; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? sh.lineTo(x, y) : sh.moveTo(x, y); } sh.closePath(); g = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 3 }); break; }
+    case 'heart': { const sh = new THREE.Shape(); sh.moveTo(0, -0.5); sh.bezierCurveTo(-0.15, -0.35, -0.55, -0.1, -0.5, 0.15); sh.bezierCurveTo(-0.46, 0.4, -0.12, 0.5, 0, 0.26); sh.bezierCurveTo(0.12, 0.5, 0.46, 0.4, 0.5, 0.15); sh.bezierCurveTo(0.55, -0.1, 0.15, -0.35, 0, -0.5); g = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 4, curveSegments: 24 }); break; }
+    case 'arrow': { const sh = new THREE.Shape(); sh.moveTo(-0.5, -0.17); sh.lineTo(0.05, -0.17); sh.lineTo(0.05, -0.4); sh.lineTo(0.5, 0); sh.lineTo(0.05, 0.4); sh.lineTo(0.05, 0.17); sh.lineTo(-0.5, 0.17); sh.closePath(); g = new THREE.ExtrudeGeometry(sh, { depth: 0.25, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2 }); break; }
+    case 'cross': { const w = 0.17; const sh = new THREE.Shape(); sh.moveTo(-w, -0.5); sh.lineTo(w, -0.5); sh.lineTo(w, -w); sh.lineTo(0.5, -w); sh.lineTo(0.5, w); sh.lineTo(w, w); sh.lineTo(w, 0.5); sh.lineTo(-w, 0.5); sh.lineTo(-w, w); sh.lineTo(-0.5, w); sh.lineTo(-0.5, -w); sh.lineTo(-w, -w); sh.closePath(); g = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2 }); break; }
+    case 'lbracket': { const t = 0.28; const sh = new THREE.Shape(); sh.moveTo(-0.5, -0.5); sh.lineTo(0.5, -0.5); sh.lineTo(0.5, -0.5 + t); sh.lineTo(-0.5 + t, -0.5 + t); sh.lineTo(-0.5 + t, 0.5); sh.lineTo(-0.5, 0.5); sh.closePath(); g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false }); break; }
+    case 'gear': { const teeth = Math.max(6, Math.min(40, +p.teeth || 14)); const sh = new THREE.Shape(); const ro = 0.5, ri = 0.41; for (let i = 0; i < teeth; i++) { const a0 = i / teeth * Math.PI * 2, st = Math.PI * 2 / teeth; const pts = [[ri, 0], [ro, 0.18], [ro, 0.42], [ri, 0.6]]; pts.forEach(([r, f], j) => { const a = a0 + st * (j === 0 ? 0 : j === 1 ? 0.2 : j === 2 ? 0.45 : 0.62); const x = Math.cos(a) * r, y = Math.sin(a) * r; (i === 0 && j === 0) ? sh.moveTo(x, y) : sh.lineTo(x, y); }); } sh.closePath(); const h = new THREE.Path(); h.absarc(0, 0, 0.14, 0, Math.PI * 2, true); sh.holes.push(h); g = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false, curveSegments: 32 }); break; }
+    case 'stairs': { const n = 6; const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(1, 0); for (let i = n - 1; i >= 0; i--) { sh.lineTo(1 - (n - 1 - i) / n * 0 - 0, 0); } sh.moveTo(0, 0); const pts = [[0, 0], [1, 0]]; for (let i = n; i >= 1; i--) { const x = i / n; const y = i / n; pts.push([x, y]); pts.push([(i - 1) / n, y]); } const s2 = new THREE.Shape(); s2.moveTo(0, 0); s2.lineTo(1, 0); for (let i = n; i >= 1; i--) { s2.lineTo(i / n, i / n); s2.lineTo((i - 1) / n, i / n); } s2.closePath(); g = new THREE.ExtrudeGeometry(s2, { depth: 1, bevelEnabled: false }).rotateX(Math.PI / 2); break; }
+    case 'arch': { const sh = new THREE.Shape(); sh.moveTo(-0.5, 0); sh.lineTo(0.5, 0); sh.lineTo(0.5, 1); sh.lineTo(-0.5, 1); sh.closePath(); const h = new THREE.Path(); h.moveTo(-0.28, 0); h.lineTo(-0.28, 0.5); h.absarc(0, 0.5, 0.28, Math.PI, 0, true); h.lineTo(0.28, 0); h.closePath(); sh.holes.push(h); g = new THREE.ExtrudeGeometry(sh, { depth: 0.4, bevelEnabled: false, curveSegments: 40 }).rotateX(Math.PI / 2); break; }
+    case 'text': g = new TextGeometry(String(p.text || 'CE'), { font: FONT, size: 10, depth: 3, curveSegments: 14, bevelEnabled: false }); break;
     default: g = new THREE.BoxGeometry(1, 1, 1);
   }
   g = normalizeGeom(g);
@@ -130,7 +167,7 @@ function f32FromB64(b) { const s = atob(b); const u = new Uint8Array(s.length); 
 const meshGeomCache = new Map();
 function meshGeom(o) {
   if (meshGeomCache.has(o.id + o.geom.length)) return meshGeomCache.get(o.id + o.geom.length);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(f32FromB64(o.geom), 3)); g.computeVertexNormals(); ensureAttrs(g);
+  const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(f32FromB64(o.geom), 3)); let g = g0; try { g = toCreasedNormals(g0, THREE.MathUtils.degToRad(38)); } catch (e) { g0.computeVertexNormals(); } g = ensureAttrs(g);
   meshGeomCache.set(o.id + o.geom.length, g); return g;
 }
 function storeMeshGeom(g) { // returns {geom:b64, natural:[x,y,z]} with geometry base-normalized in place (mm)
@@ -499,7 +536,32 @@ let objs = []; let sel = new Set(); const roots = new Map(); let undoStack = [],
 let measures = []; let snapStep = 1; let units = 'mm'; let showGrid = true, showDims = true;
 const objGroup = new THREE.Group(); scene.add(objGroup);
 const holeMat = new THREE.MeshStandardMaterial({ color: '#8a96a8', transparent: true, opacity: 0.38, roughness: 0.4, depthWrite: false });
-function matFor(o) { return o.hole ? holeMat : new THREE.MeshStandardMaterial({ color: o.color, roughness: 0.55, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); }
+let showEdges = true;
+function matFor(o) {
+  if (o.hole) return holeMat;
+  const d = MATERIALS[o.mat] || MATERIALS.plastic;
+  const m = new THREE.MeshPhysicalMaterial({ color: o.color, roughness: d.r, metalness: d.m, clearcoat: d.cc, clearcoatRoughness: 0.12, envMapIntensity: d.m > 0.5 ? 1.4 : 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  if (d.glass) { m.transparent = true; m.opacity = 0.42; m.depthWrite = false; m.specularIntensity = 1; m.ior = 1.5; }
+  return m;
+}
+const edgeCache = new WeakMap();
+function edgesFor(g) {
+  if (edgeCache.has(g)) return edgeCache.get(g);
+  let e = null; const n = (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+  if (n <= 80000) e = new THREE.EdgesGeometry(g, 28);
+  edgeCache.set(g, e); return e;
+}
+function decorate(root, o) {
+  root.traverse(m => {
+    if (m.isMesh && !m.isInstancedMesh) {
+      m.castShadow = !o.hole; m.receiveShadow = !o.hole;
+      if (!o.hole && !m.userData.noEdge && m.geometry && o.kind !== 'board') {
+        const eg = edgesFor(m.geometry);
+        if (eg) { const line = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: new THREE.Color(o.color).multiplyScalar(0.42), transparent: true, opacity: 0.55 })); line.raycast = () => { }; line.userData.edge = true; line.visible = showEdges; m.add(line); }
+      }
+    }
+  });
+}
 function naturalSize(o) { if (o.kind === 'mesh' || o.kind === 'group') return o.natural; if (o.kind === 'board') return o.natural; return [1, 1, 1]; }
 function buildRoot(o) {
   let root = new THREE.Group(); root.userData.id = o.id;
@@ -507,6 +569,7 @@ function buildRoot(o) {
   if (o.kind === 'board') { inner = buildBoard(o.params.model); const bb = new THREE.Box3().setFromObject(inner); const c = bb.getCenter(new THREE.Vector3()); inner.position.set(-c.x, -c.y, -bb.min.z); if (!o.natural) { const s = bb.getSize(new THREE.Vector3()); o.natural = [s.x, s.y, s.z]; o.size = o.natural.slice(); } inner.traverse(m => { if (m.isMesh) m.userData.id = o.id }); }
   else { const g = (o.kind === 'mesh' || o.kind === 'group') ? meshGeom(o) : unitGeom(o); inner = new THREE.Mesh(g, matFor(o)); inner.userData.id = o.id; }
   const scaler = new THREE.Group(); scaler.add(inner); root.add(scaler); root.userData.scaler = scaler;
+  decorate(root, o);
   applyObj(root, o); return root;
 }
 function applyObj(root, o) {
@@ -541,11 +604,12 @@ function dirtyTitle(d) { document.title = (d ? '• ' : '') + docName + ' — CE
 
 function addPrimitive(kind, extra = {}) {
   pushUndo();
-  const defaults = { box: [20, 20, 20], cylinder: [20, 20, 20], cone: [20, 20, 20], sphere: [20, 20, 20], pyramid: [20, 20, 20], torus: [24, 24, 7.7], ring: [20, 20, 6], wedge: [20, 20, 20], hexprism: [20, 17.32, 10], roundbox: [30, 20, 10], text: null };
+  const defaults = { box: [20, 20, 20], cylinder: [20, 20, 20], cone: [20, 20, 20], sphere: [20, 20, 20], pyramid: [20, 20, 20], torus: [24, 24, 7.7], ring: [20, 20, 6], wedge: [20, 20, 20], hexprism: [20, 17.32, 10], roundbox: [30, 20, 10], text: null, capsule: [20, 20, 44], dome: [26, 26, 13], elbow: [30, 30, 10], octa: [24, 24, 24], icosa: [24, 24, 24], dodeca: [24, 24, 24], triprism: [26, 22.5, 20], spring: [16, 16, 38], star: [32, 32, 6], heart: [30, 28, 8], arrow: [40, 24, 6], cross: [30, 30, 8], lbracket: [30, 30, 10], gear: [32, 32, 6], stairs: [40, 30, 24], arch: [40, 12, 36] };
   const o = { id: uidGen(), kind, name: kind[0].toUpperCase() + kind.slice(1), color: PALETTE[colorIdx++ % PALETTE.length], hole: !!extra.hole, pos: [0, 0, 0], rot: [0, 0, 0], size: (defaults[kind] || [20, 20, 20]).slice(), params: extra.params || {}, exportable: true };
-  if (kind === 'text') { o.params.text = o.params.text || 'CEsim'; const g = new TextGeometry(o.params.text, { font: FONT, size: 10, depth: 3, curveSegments: 4, bevelEnabled: false }); g.computeBoundingBox(); const s = new THREE.Vector3(); g.boundingBox.getSize(s); o.size = [s.x, s.y, s.z].map(v => +v.toFixed(2)); }
-  if (kind === 'cylinder' || kind === 'cone' || kind === 'ring') o.params.sides = o.params.sides || 48;
+  if (kind === 'text') { o.params.text = o.params.text || 'CEsim'; const g = new TextGeometry(o.params.text, { font: FONT, size: 10, depth: 3, curveSegments: 14, bevelEnabled: false }); g.computeBoundingBox(); const s = new THREE.Vector3(); g.boundingBox.getSize(s); o.size = [s.x, s.y, s.z].map(v => +v.toFixed(2)); }
+  if (kind === 'cylinder' || kind === 'cone' || kind === 'ring' || kind === 'capsule' || kind === 'dome' || kind === 'tube') o.params.sides = o.params.sides || 72;
   if (kind === 'ring') o.params.inner = 70;
+  if (kind === 'gear') o.params.teeth = 14;
   const base = selected(); if (base.length && !extra.free) { const bb = base.reduce((a, x) => a.union(bboxOf(x)), bboxOf(base[0])); const c = bb.getCenter(new THREE.Vector3()); o.pos = [snap(c.x), snap(c.y), o.hole ? +bb.min.z.toFixed(2) : +bb.max.z.toFixed(2)]; } else placeFree(o);
   objs.push(o); rebuildOne(o); selectOnly(o.id); updateTree(); return o;
 }
@@ -591,8 +655,9 @@ function refreshInspector(onlyValues) {
   <div class="grid3"><label>Rot X°</label><label>Rot Y°</label><label>Rot Z°</label>
    <input id="i-rx" value="${+o.rot[0].toFixed(1)}"><input id="i-ry" value="${+o.rot[1].toFixed(1)}"><input id="i-rz" value="${+o.rot[2].toFixed(1)}"></div>
   <div class="unitnote">Units: ${u === 'in' ? 'inches' : 'millimetres'}</div>
-  ${isBoard ? '' : `<div class="row2"><label class="lbl">Color</label><input type="color" id="i-color" value="${o.color}" aria-label="Color"><span class="qc3">${PALETTE.map(c => `<button data-col="${c}" style="background:${c}" title="${c}"></button>`).join('')}</span><label class="lbl" style="margin-left:auto"><input type="checkbox" id="i-lock"> Lock ratio</label></div>`}
-  ${['cylinder', 'cone', 'ring'].includes(o.kind) ? `<div class="row2"><label class="lbl">Sides</label><input id="i-sides" type="number" min="3" max="128" value="${o.params.sides || 48}"></div>` : ''}
+  ${isBoard ? '' : `<div class="row2"><label class="lbl">Color</label><input type="color" id="i-color" value="${o.color}" aria-label="Color"><label class="lbl" style="margin-left:auto"><input type="checkbox" id="i-lock"> Lock ratio</label></div><div class="qc3" style="margin:2px 0">${PALETTE_MORE.map(c => `<button data-col="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div><div class="row2"><label class="lbl">Material</label><select id="i-mat" class="s" style="flex:1">${Object.keys(MATERIALS).map(k => `<option value="${k}" ${(o.mat || 'plastic') === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></div>`}
+  ${['cylinder', 'cone', 'ring', 'capsule', 'dome'].includes(o.kind) ? `<div class="row2"><label class="lbl">Smoothness (sides)</label><input id="i-sides" type="number" min="3" max="256" value="${o.params.sides || 72}"></div>` : ''}
+  ${o.kind === 'gear' ? `<div class="row2"><label class="lbl">Teeth</label><input id="i-teeth" type="number" min="6" max="40" value="${o.params.teeth || 14}"></div>` : ''}
   ${o.kind === 'ring' ? `<div class="row2"><label class="lbl">Inner %</label><input id="i-inner" type="number" min="5" max="95" value="${o.params.inner || 70}"></div>` : ''}
   ${o.kind === 'text' ? `<div class="row2"><label class="lbl">Text</label><input id="i-text" value="${String(o.params.text).replace(/"/g, '&quot;')}"></div>` : ''}
   <div class="row2" style="flex-wrap:wrap">${isBoard ? '<button class="btn pri" data-a="enc">Make enclosure…</button>' : ['box', 'roundbox', 'cylinder', 'hexprism'].includes(o.kind) ? '<button class="btn" data-a="shell">Make hollow…</button>' : ''}<button class="btn" data-a="array">Array…</button></div>
@@ -608,9 +673,11 @@ $('#insp').addEventListener('change', e => {
   else if (['i-w', 'i-d', 'i-h'].includes(id) && isFinite(v) && v > 0) { const i = { 'i-w': 0, 'i-d': 1, 'i-h': 2 }[id]; if ($('#i-lock')?.checked) { const f = n / o.size[i]; o.size = o.size.map(x => x * f) } else o.size[i] = n; }
   else if (['i-rx', 'i-ry', 'i-rz'].includes(id) && isFinite(v)) o.rot[{ 'i-rx': 0, 'i-ry': 1, 'i-rz': 2 }[id]] = v;
   else if (id === 'i-color') o.color = e.target.value;
-  else if (id === 'i-sides') o.params.sides = Math.max(3, Math.min(128, v | 0));
+  else if (id === 'i-mat') o.mat = e.target.value;
+  else if (id === 'i-sides') o.params.sides = Math.max(3, Math.min(256, v | 0));
+  else if (id === 'i-teeth') o.params.teeth = Math.max(6, Math.min(40, v | 0));
   else if (id === 'i-inner') o.params.inner = Math.max(5, Math.min(95, v));
-  else if (id === 'i-text') { o.params.text = e.target.value || ' '; const g = new TextGeometry(o.params.text, { font: FONT, size: 10, depth: 3, curveSegments: 4, bevelEnabled: false }); g.computeBoundingBox(); const s3 = new THREE.Vector3(); g.boundingBox.getSize(s3); const h = o.size[1] / (o._th || s3.y); o.size = [s3.x * (o.size[1] / s3.y), o.size[1], o.size[2]]; }
+  else if (id === 'i-text') { o.params.text = e.target.value || ' '; const g = new TextGeometry(o.params.text, { font: FONT, size: 10, depth: 3, curveSegments: 14, bevelEnabled: false }); g.computeBoundingBox(); const s3 = new THREE.Vector3(); g.boundingBox.getSize(s3); const h = o.size[1] / (o._th || s3.y); o.size = [s3.x * (o.size[1] / s3.y), o.size[1], o.size[2]]; }
   else if (id === 'i-exp') o.exportable = e.target.checked;
   rebuildOne(o); refreshInspector(); updateTree();
 });
@@ -763,7 +830,7 @@ function openSettings3() {
   ], v => { Object.assign(SET, { zoom: +v.zoom, rotate: +v.rotate, pan: +v.pan, invert: v.invert, toCursor: v.toCursor, damping: v.damping, buttons: v.buttons, rotSnap: +v.rotSnap, gridW: Math.max(20, Math.min(2000, v.gridW || 300)), gridH: Math.max(20, Math.min(2000, v.gridH || 200)), bg: v.bg, axes: v.axes }); applySettings(); toast('Settings saved.'); }, 'Saved on this computer and used every time you open the 3D tool. <a href="#" id="set3reset">Reset to defaults</a>');
   const r = $('#set3reset'); if (r) r.onclick = e => { e.preventDefault(); SET = Object.assign({}, SET_DEF); applySettings(); $('#dlg3').style.display = 'none'; toast('Settings reset.'); };
 }
-function renderClean(scale, fn) { const r = wrap.getBoundingClientRect(); renderer.setPixelRatio((window.devicePixelRatio || 1) * scale); renderer.setSize(r.width, r.height, false); for (const [, h] of selBoxes) h.visible = false; tc.getHelper && (tc.getHelper().visible = false); gridGroup.visible = showGrid; renderer.render(scene, camera); const out = fn(renderer.domElement); renderer.setPixelRatio(window.devicePixelRatio || 1); resize(); for (const [, h] of selBoxes) h.visible = true; tc.getHelper && (tc.getHelper().visible = true); return out; }
+function renderClean(scale, fn) { const r = wrap.getBoundingClientRect(); renderer.setPixelRatio(PR() * scale); renderer.setSize(r.width, r.height, false); for (const [, h] of selBoxes) h.visible = false; tc.getHelper && (tc.getHelper().visible = false); gridGroup.visible = showGrid; renderer.render(scene, camera); const out = fn(renderer.domElement); renderer.setPixelRatio(PR()); resize(); for (const [, h] of selBoxes) h.visible = true; tc.getHelper && (tc.getHelper().visible = true); return out; }
 function saveUrl(nm, url) { if (window.cesimNative && window.cesimNative.saveBinary) window.cesimNative.saveBinary(nm, url.split(',')[1]); else { const a = document.createElement('a'); a.href = url; a.download = nm; document.body.appendChild(a); a.click(); a.remove(); } }
 function imageWithBg(cv, mime) { if (mime === 'image/png') return cv.toDataURL(mime); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.fillStyle = '#' + scene.background.getHexString(); g.fillRect(0, 0, c.width, c.height); g.drawImage(cv, 0, 0); return c.toDataURL(mime, 0.93); }
 function exportSVG3() {
@@ -906,7 +973,7 @@ function download(name, data, mime) {
 }
 function b64FromBuf(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
 let filePath3 = null;
-async function saveProject(asNew) { const s = JSON.stringify({ format: 'CEsim3D', version: 1, name: docName, objs, measures: measures.map(m => ({ a: m.a, b: m.b })) }); const N_ = window.cesimNative; if (N_ && N_.write && filePath3 && !asNew) { await N_.write(filePath3, s); toast('Saved ' + filePath3.split(/[\\/]/).pop()); } else if (N_ && N_.save) { const r = await N_.save(docName.replace(/[^\w.-]+/g, '_') + '.ce3d', s); if (r) { filePath3 = r; docName = r.split(/[\\/]/).pop().replace(/\.ce3d$/i, ''); toast('Saved ' + r.split(/[\\/]/).pop()); } } else download(docName.replace(/[^\w.-]+/g, '_') + '.ce3d', s, 'application/json'); dirtyTitle(false); try { localStorage.setItem('cesim3d.autosave', s) } catch (e) { } }
+async function saveProject(asNew) { const s = JSON.stringify({ format: 'CEsim3D', version: 1, name: docName, objs, measures: measures.map(m => ({ a: m.a, b: m.b })), env: env ? env.get() : undefined }); const N_ = window.cesimNative; if (N_ && N_.write && filePath3 && !asNew) { await N_.write(filePath3, s); toast('Saved ' + filePath3.split(/[\\/]/).pop()); } else if (N_ && N_.save) { const r = await N_.save(docName.replace(/[^\w.-]+/g, '_') + '.ce3d', s); if (r) { filePath3 = r; docName = r.split(/[\\/]/).pop().replace(/\.ce3d$/i, ''); toast('Saved ' + r.split(/[\\/]/).pop()); } } else download(docName.replace(/[^\w.-]+/g, '_') + '.ce3d', s, 'application/json'); dirtyTitle(false); try { localStorage.setItem('cesim3d.autosave', s) } catch (e) { } }
 function exportScene(onlySel) {
   const pool = onlySel ? objs.filter(o => sel.has(o.id)) : objs.filter(o => o.exportable !== false);
   const holesLeft = pool.filter(o => o.hole);
@@ -945,7 +1012,7 @@ function packObjs(list, maxW) {
 async function openFile(name, data) {
   const ext = name.split('.').pop().toLowerCase(); const base = name.replace(/\.[^.]+$/, '');
   try {
-    if (ext === 'ce3d' || ext === 'json') { const o = JSON.parse(typeof data === 'string' ? data : new TextDecoder().decode(data)); if (o.format !== 'CEsim3D') throw new Error('Not a CEsim 3D file.'); pushUndo(); objs = o.objs; docName = o.name || base; clearMeasures(); (o.measures || []).forEach(m => addMeasure(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b))); sel.clear(); rebuildAll(); if (o.pack) { packObjs(objs, o.pack); rebuildAll(); } fitView(objs); dirtyTitle(false); return; }
+    if (ext === 'ce3d' || ext === 'json') { const o = JSON.parse(typeof data === 'string' ? data : new TextDecoder().decode(data)); if (o.format !== 'CEsim3D') throw new Error('Not a CEsim 3D file.'); pushUndo(); objs = o.objs; docName = o.name || base; clearMeasures(); (o.measures || []).forEach(m => addMeasure(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b))); sel.clear(); rebuildAll(); if (o.env && env) env.set(o.env); if (o.pack) { packObjs(objs, o.pack); rebuildAll(); } fitView(objs); dirtyTitle(false); return; }
     const buf = typeof data === 'string' ? new TextEncoder().encode(data).buffer : data;
     if (ext === 'stl') importGeometryObject(base, new STLLoader().parse(buf));
     else if (ext === 'obj') importGeometryObject(base, mergeObject3D(new OBJLoader().parse(new TextDecoder().decode(buf))));
@@ -976,7 +1043,8 @@ on('#v-zin', () => { camera.position.lerp(controls.target, 0.25) }); on('#v-zout
 on('#b-export', openExport3);
 $('#snapSel').addEventListener('change', e => { snapStep = parseFloat(e.target.value); tc.setTranslationSnap(snapStep); });
 $('#unitSel').addEventListener('change', e => { units = e.target.value; refreshInspector(); });
-$('#viewSel').addEventListener('change', e => { const v = e.target.value; e.target.value = ''; if (v === 'grid') { showGrid = !showGrid; gridGroup.visible = showGrid; } if (v === 'dims') { showDims = !showDims; } if (v === 'dark') { const dk = scene.background.getHexString() !== '1b2230'; SET.bg = dk ? '#1b2230' : '#eef2f7'; applySettings(); } if (v === 'settings') openSettings3(); if (v === 'help') $('#help3').style.display = 'block'; });
+$('#viewSel').addEventListener('change', e => { const v = e.target.value; e.target.value = ''; if (v === 'grid') { showGrid = !showGrid; gridGroup.visible = showGrid; } if (v === 'dims') { showDims = !showDims; } if (v === 'dark') { const dk = scene.background.getHexString() !== '1b2230'; SET.bg = dk ? '#1b2230' : '#eef2f7'; applySettings(); } if (v === 'settings') openSettings3(); if (v === 'env') env.toggle(); if (v === 'edges') { showEdges = !showEdges; objGroup.traverse(m => { if (m.userData.edge) m.visible = showEdges; }); toast(showEdges ? 'Crisp edges on.' : 'Crisp edges off.'); } if (v === 'help') $('#help3').style.display = 'block'; });
+on('#b-env', () => env.toggle());
 $('#wpSel').addEventListener('change', e => { const [w, h] = e.target.value.split('x').map(Number); SET.gridW = w; SET.gridH = h; applySettings(); });
 (() => { const ws = $('#wpSel'); const v = SET.gridW + 'x' + SET.gridH; if (![...ws.options].some(o => o.value === v)) ws.add(new Option(SET.gridW + '×' + SET.gridH, v)); ws.value = v; })();
 document.querySelectorAll('[data-shape]').forEach(b => b.addEventListener('click', () => addPrimitive(b.dataset.shape, { hole: b.dataset.hole === '1' })));
@@ -997,9 +1065,11 @@ $('#boards').addEventListener('click', e => { const b = e.target.closest('[data-
 on('#alignbtn-close', () => $('#alignpop').style.display = 'none');
 
 /* ---------------- loop ---------------- */
-function resize() { const r = wrap.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'; camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
+function resize() { const r = wrap.getBoundingClientRect(); renderer.setPixelRatio(PR()); renderer.setSize(r.width, r.height, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'; camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
 window.addEventListener('resize', resize); resize();
-function loop() { controls.update(); for (const [, h] of selBoxes) h.update(); renderer.render(scene, camera); updateDims(); updateMeasureLabels(); requestAnimationFrame(loop); }
+env = initEnvironment({ scene, camera, renderer, controls, hemi, sun, sun2, sunDefault: SUN_DEFAULT, roomEnv: roomEnvTex, getWP: () => WP, toast, wrap, fitShadow, applyBg, gridGroup: () => gridGroup, onChange: () => { try { dirtyTitle(true); } catch (e) { } } });
+let frameN = 0;
+function loop() { controls.update(); if (env) env.update(); if ((frameN++ % 24) === 0) fitShadow(); for (const [, h] of selBoxes) h.update(); renderer.render(scene, camera); updateDims(); updateMeasureLabels(); requestAnimationFrame(loop); }
 loop();
 
 /* start with a small example so the workspace is not empty */
@@ -1016,4 +1086,4 @@ loop();
   rebuildAll(); dirtyTitle(false); fitView(objs);
   setInterval(() => { try { localStorage.setItem('cesim3d.autosave', JSON.stringify({ format: 'CEsim3D', name: docName, objs })) } catch (e) { } }, 4000);
 })();
-window.CE3D = { buildBoard, openSettings3, SET: () => SET, controls, csvReport, exportSVG3, openShot3, openArray, openShell, openEnclosure, buildEnclosure, BOARDS, to3MF, exportScene, copySel3, paste3, objs: () => objs, addPrimitive, addBoard, groupSel, selectOnly, exportAs, openFile, sel: () => sel, measure: (a, b) => addMeasure(new THREE.Vector3(...a), new THREE.Vector3(...b)), fitView };
+window.CE3D = { scene, camera, renderer, env: () => env, buildBoard, openSettings3, SET: () => SET, controls, csvReport, exportSVG3, openShot3, openArray, openShell, openEnclosure, buildEnclosure, BOARDS, to3MF, exportScene, copySel3, paste3, objs: () => objs, addPrimitive, addBoard, groupSel, selectOnly, exportAs, openFile, sel: () => sel, measure: (a, b) => addMeasure(new THREE.Vector3(...a), new THREE.Vector3(...b)), fitView };

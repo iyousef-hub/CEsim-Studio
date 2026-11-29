@@ -109,3 +109,17 @@ Brand and orange UI (1.40.0), Microwind VLSI lab help (Labs 5 and 6: inverter, N
 visible node, correct time scale), field rover project (Pi 5 + ESP32 + 3× BTS7960 + 4× JGB37 + telescopic mast; files
 `Field_Rover.*` in Downloads/CEsim Rover) and the 1.41.0 release, and a surveillance-quadcopter project (files in
 Downloads/CEsim Drone). Weapon-guidance/intercept designs were declined; the detection-and-alert version was made.
+
+## 1.42.0 additions
+
+- **3D rendering** (`src3d/src3d.js`): PCF soft shadows, RoomEnvironment lighting, physical materials (`MATERIALS`), edge outlines
+  (`showEdges`), creased normals, 38 shapes. **Environments** live in `src3d/env.js` (panel, sun, clouds, state, saved in
+  the project as `env` and in localStorage `cesim3d.env`) and the builders `env-scenes-a.js` (town, farm), `-b.js` (desert,
+  space, sea), `-c.js` (forest, snow, mars, workshop); helpers in `env-util.js`. A builder returns
+  `{group, ground, fog, exposure, update(t,dt,S), noSky?, bg?, lighting?}`; scenery is in metres, scaled by "Scenery size".
+  `window.CE3D.env()` exposes the API for tests. Add a world: new builder, entry in `ENV_TYPES`, `VIEWS`, `DEF_ALT`, `DEF_SCALE`, `BUILD`.
+- **Part knowledge** (`app/parts-info.js`, `PINFO`): what / use / best partners / tips / typical errors per part (hand-written
+  `SPECIFIC` entries plus family `RULES`), and `WARN` text per simulator warning kind. Shown in Breadboard's Details panel and
+  Problems list; `circuitChecks()` in `bb.html` does the extra checks.
+- **Breadboard**: 36 more modules in `parts-extra.js` (BBX), board art in `bb-art.js` `breadboard()`, view fits on load.
+- **Test**: `python3 build/smoke_tools.py` (Playwright + system Chrome) opens all tools and every 3D environment.
