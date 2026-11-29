@@ -1,33 +1,31 @@
-CEsim Studio 1.42.0 makes the 3D tool much more exact and gives it ten virtual worlds, explains every part and every error in the Breadboard, and adds 36 new modules.
+CEsim Studio 1.43.0 adds a full toolset for 3D printing cases around real parts, a drawing sheet for printing, a video of every side, more export formats, and a choice of wire shapes in the Breadboard.
 
 ## Downloads
 
 | System | File |
 |---|---|
-| macOS (Apple Silicon) | `CEsim-Studio-1.42.0-arm64.dmg` |
-| macOS (Intel) | `CEsim-Studio-1.42.0-Intel-x64.dmg` |
-| Windows 10 and 11 (64-bit) | `CEsim-Studio-1.42.0-Windows-x64-Setup.exe` (installer) or `CEsim-Studio-1.42.0-Windows-x64-Portable.zip` |
-| Linux (64-bit) | `CEsim-Studio-1.42.0-Linux-x86_64.AppImage` or `CEsim-Studio-1.42.0-Linux-amd64.deb` |
+| macOS (Apple Silicon) | `CEsim-Studio-1.43.0-arm64.dmg` |
+| macOS (Intel) | `CEsim-Studio-1.43.0-Intel-x64.dmg` |
+| Windows 10 and 11 (64-bit) | `CEsim-Studio-1.43.0-Windows-x64-Setup.exe` (installer) or `CEsim-Studio-1.43.0-Windows-x64-Portable.zip` |
+| Linux (64-bit) | `CEsim-Studio-1.43.0-Linux-x86_64.AppImage` or `CEsim-Studio-1.43.0-Linux-amd64.deb` |
 | Web browser, iPad | https://iyousef-hub.github.io/CEsim-Studio/ |
 
 ## New
 
-- **3D drawing that is smooth and exact:**
-  - Soft shadows, realistic light and reflections, crisp edge lines and smooth curved surfaces: no more blocky look.
-  - 7 materials (plastic, matte, glossy, metal, brushed metal, rubber, glass) and a 32-colour palette.
-  - 16 new shapes: capsule, dome, elbow, octahedron, icosahedron, dodecahedron, triangular prism, spring, star, heart, arrow, cross, L-bracket, gear, stairs and arch.
-  - A smoothness setting for round shapes, up to 256 sides.
-- **10 virtual environments in 3D** (toolbar: Environment):
-  - Sky, Town, Farm, Desert (بر), Space, Sea, **Forest, Snow mountains, Mars base and Workshop lab**.
-  - You control the sun and the time of day (or let it run), the scenery size, brightness and shadows.
-  - Clouds: amount, size, height, thickness, density, wind speed and direction. Click the sky to add a cloud, drag to move it, Shift-click to remove it.
-  - The environment is saved inside the project.
-- **Every part is explained in the Breadboard:** pick a part to see what it is, what it is used for, the best parts to pair it with, tips, and what goes wrong with the fix. Part buttons show a short description.
-- **Errors explain themselves:** each simulator problem (burnt LED, short circuit, wrong polarity, low supply, missing signal and more) now says why it happened and how to fix it.
-- **Circuit check:** warns about an LED with no resistor, an LED with no power, or a sketch error.
-- **36 new Breadboard modules:** OLED, LCD 1602, TM1637, MAX7219, TFT, relay boards, rotary encoder, IR receiver, MAX30102, MAX6675, VL53L0X, APDS, TCS, ADXL, MPU-9250, BME680, CCS811, SGP30, PN532, fingerprint, AS5600, microphone, DFPlayer, PAM8403, A4988, ULN2003, ESP-01, LoRa, SIM800, HC-12, LM2596, MT3608, solar panel, USB-PD and ESP32-CAM.
-- **Better Breadboard drawing:** recessed holes with light and shadow, board screws and label, and the view fits the board when you open it.
-- **Test script:** `build/smoke_tools.py` opens every tool and every 3D environment and fails on any script error.
+- **Import any part into 3D:** STL, OBJ, 3MF, GLB, glTF and PLY. A dialog sets the units (mm, cm, m, inch), the scale and which way is up, so the part has its real size. Mark it as an electronic part.
+- **Holder / case for any part (Holder button):**
+  - Full case with lid, tray with grip clips, or open frame.
+  - Built to the real size of a board (Arduino, Raspberry Pi, ESP32 and the rest of the library) or of any imported part.
+  - Openings are cut where connectors are (boards) or on the sides you tick; an optional window in the lid.
+  - The holder takes the colour and material of your main body.
+- **Print view:** hides the electronic parts so only the case or structure is printed and exported. Export has "Leave out electronic parts".
+- **Helper structures (Helper button):** base plate, standoff posts, mounting ears with screw holes, guide rails, support ribs, support wall and cable clip.
+- **Drawing sheet for printing:** exact front, right, top, back, left and bottom views plus a 3D view, with dimension lines in mm, scale (1:1 real size and others) and a title block. Print, save as PDF, SVG or PNG.
+- **Video of all sides:** choose where it starts and which views to include; records front, right, back, left, top, bottom and a 3D view (MP4 or WebM).
+- **More export formats:** PLY, glTF, DXF (front, top and right drawing), and a ZIP with STL, OBJ, PLY, 3MF, GLB, DXF.
+- **Breadboard wire shapes (like Fritzing):** straight (default), 90° elbow, 45° bend or curved, for all wires or for one selected wire.
+- **Diagram connectors:** label position along the line, double line (cable, rail) and an option to remove the white box behind labels.
+- **Test script** now also tests import, holder, helper, print view, every export, the drawing sheet and the video.
 
 ## First launch
 

@@ -123,3 +123,13 @@ Downloads/CEsim Drone). Weapon-guidance/intercept designs were declined; the det
   Problems list; `circuitChecks()` in `bb.html` does the extra checks.
 - **Breadboard**: 36 more modules in `parts-extra.js` (BBX), board art in `bb-art.js` `breadboard()`, view fits on load.
 - **Test**: `python3 build/smoke_tools.py` (Playwright + system Chrome) opens all tools and every 3D environment.
+
+## 1.43.0 additions
+
+- `src3d/tools2.js` (`initTools2(A)`, wired in `src3d.js` as `T2`): print view (`elec` flag, `isElec`), `openHolder`/`buildHolder`
+  (case, tray, frame for boards and any part; colour from the main body), `openHelper` (plate, posts, ears, rails, ribs, wall, clip),
+  `openViews` (MediaRecorder video of all sides), `openSheet` (orthographic renders + dimensions + title block, print/SVG/PNG), `toDXF`.
+  Import dialog `importGeometryObject` -> `finishImport` (units, scale, up axis, electronic flag); loaders STL/OBJ/3MF/GLB/glTF/PLY.
+- Breadboard wire shape: `WSHAPE` (localStorage `cesim.bb.wshape`), per wire `w.shape`, `wirePathD`/`autoMid` in `bb.html`.
+- Diagram connector `lp` (label position), `dbl` (double line), `nobg`.
+- Software design (`soft.html`) was not changed in 1.43.0.
