@@ -36,3 +36,7 @@ VLSI (CMOS layout, GDSII, `.MSK`), Logic, Boolean tools, Architecture (MIPS/RISC
 
 Builds: `.github/workflows/release.yml` (mac arm64, mac Intel x64, Windows installer + portable, Linux AppImage + deb,
 and the `store-msix` artifact for the Microsoft Store, uploaded by hand in Partner Center), `store.yml`.
+
+## Full reference
+
+`docs/APP_KNOWLEDGE.md` describes the whole app (architecture, every tool, the launcher UI, file formats, build and release, how to work from the sandbox). Read it first in a new session.
