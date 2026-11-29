@@ -1,7 +1,7 @@
 /* CEsim: extra breadboard parts. One catalog feeds the breadboard (pins, simulation, drawing, palette) and the 3D library (model). */
 (function(root){
 'use strict';
-/* sim kinds:
+/* sim kinds (bts7960 is a module with its own H-bridge model in bb-core):
    battery, lipo, motor, servo, bldc, esc : variants of the existing parts (same legs, other values)
    asens  : analog module VCC GND DO AO (LM393 comparator board): AO follows the reading, DO switches at the threshold
    asens3 : analog module VCC GND AO
@@ -132,6 +132,20 @@ md('optflow','Drone','Optical flow and range sensor',['5V','GND','TX','RX'],{col
 md('telem','Drone','Telemetry radio 433 MHz',['5V','GND','TX','RX'],{col:'#1d1d1d',title:'TELEM',sub:'433 MHz',el:'sma'},{name:'Telemetry radio 433 MHz',w:55,d:28,shape:'module',col:'#1d1d1d',el:'sma'},'telemetry radio sik mavlink 433 915');
 md('xt60','Drone','XT60 connector with pigtail',['+','−'],{col:'#e3c21b',title:'XT60',el:'none'},{name:'XT60 connector',w:16,d:8,shape:'box',col:'#e3c21b',h:16},'xt60 connector plug battery');
 md('dronebuzz','Drone','Drone finder buzzer',['+','−'],{col:'#1d1d1d',title:'BUZZ',el:'can'},{name:'Drone buzzer',w:12,d:12,shape:'disc',col:'#1d1d1d'},'buzzer beeper finder lost model');
+
+/* ---------------- field rover parts (4WD rover with a telescopic sensor mast) ---------------- */
+cell('lifepo4_4s20','LiFePO4 battery 12.8 V 20 Ah (4S, rover)',12.8,0.015,'box',{name:'LiFePO4 12.8 V 20 Ah battery',w:181,d:77,h:167,shape:'box',col:'#1f6fd6',top:'#16509b'},'lifepo4 lfp 12v 12.8v 20ah 4s rover robot battery');
+mot('jgb37','JGB37-520 gear motor with encoder (12 V, 1:30)','jgb37',{name:'JGB37-520 gear motor',w:75,d:37,shape:'gearmotor',col:'#c9ccd1'},'jgb37 520 gear motor encoder 12v rover 4wd');
+srv('mg996r','Servo MG996R (metal gear, 11 kg·cm)','mg996r',{name:'MG996R servo',w:40.7,d:19.7,shape:'servo',col:'#1d1d1d'},'mg996r metal gear high torque tilt pan');
+add('jsnsr04t','ultrasonic','Sensors','Ultrasonic sensor JSN-SR04T (waterproof, 25 to 450 cm)',{props:{cm:120},m3d:{name:'JSN-SR04T waterproof ultrasonic',w:41,d:28,shape:'can',col:'#1d1d1d'},kw:'jsn-sr04t aj-sr04m waterproof ultrasonic distance outdoor rover'});
+a3('contactmic','Contact microphone (piezo pickup, analog)',{label:'Vibration',unit:'%',min:0,max:100,def:10,v:x=>0.5+x/220,hint:'AO sits at half the supply and swings with the vibration of the surface it touches.'},{col:'#1d1d1d',title:'CONTACT MIC',el:'mic'},{name:'Contact microphone pickup',w:35,d:35,shape:'disc',col:'#1d1d1d'},'contact microphone piezo pickup vibration acoustic insect');
+md('bts7960','Motors and outputs','Motor driver BTS7960 (43 A, one DC motor)',['VCC','GND','R_EN','L_EN','RPWM','LPWM','R_IS','L_IS','B+','B−','M+','M−'],{col:'#b3261e',title:'BTS7960',sub:'43 A',el:'chip'},{name:'BTS7960 motor driver',w:50,d:50,shape:'module',col:'#b3261e',el:'chip'},'bts7960 ibt-2 high current motor driver h bridge 43a rover');
+md('buck5v10a','Power','Step-down converter 12 V to 5 V (10 A)',['IN+','IN−','OUT+','OUT−'],{col:'#1d1d1d',title:'5 V 10 A',sub:'buck',el:'coil'},{name:'5 V 10 A buck converter',w:60,d:50,shape:'module',col:'#1d1d1d',el:'coil'},'buck step down 5v 10a raspberry pi power regulator dc-dc');
+md('buck6v5a','Power','Step-down converter 12 V to 6 V (5 A, servos)',['IN+','IN−','OUT+','OUT−'],{col:'#1f5fae',title:'6 V 5 A',sub:'buck',el:'coil'},{name:'6 V 5 A buck converter',w:48,d:38,shape:'module',col:'#1f5fae',el:'coil'},'buck step down 6v 5a servo power regulator dc-dc');
+add('fusebox','pdb','Power','Fuse box with 100 A main switch (6 outputs)',{pins:['BAT +','BAT −','OUT1 +','OUT1 −','OUT2 +','OUT2 −','OUT3 +','OUT3 −','OUT4 +','OUT4 −','OUT5 +','OUT5 −','OUT6 +','OUT6 −'],look:{col:'#1d1f24',title:'FUSES',sub:'100 A switch'},m3d:{name:'Fuse box with 100 A main switch',w:90,d:60,shape:'module',col:'#1d1f24',el:'pads'},kw:'fuse box blade fuses main switch kill switch 100a power distribution rover'});
+
+/* a wire junction: a solder dot that joins the wires ending on it (wires that only touch in the air stay apart) */
+add('junction','module','Power','Wire junction (solder dot)',{pins:['J'],look:{col:'#1b2230',el:'dot'},kw:'junction splice solder dot join wires node bus'});
 
 const BY={};A.forEach(e=>BY[e.key]=e);
 const api={LIST:A,BY};

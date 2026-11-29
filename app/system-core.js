@@ -19,14 +19,15 @@
     Sensors: ['ultrasonic', 'pir', 'tempsensor', 'sht31', 'mpu6050', 'lidar', 'rplidar', 'mlx90640', 'iis3dwb', 'inmp441', 'mic', 'vibration', 'joystick', 'ldr', 'pot', 'button', 'tilt', 'piezo'],
     'Motors and outputs': ['led', 'buzzer', 'servo', 'motor', 'stepper', 'nema17', 'relay', 'l298n', 'solenoid', 'lcd', 'oled'],
     Drone: ['lipo', 'esc', 'bldc', 'fc'],
+    Computers: ['pi5', 'picam3'],
     Power: ['battery', 'supply']
   };
-  const GROUPS = ['Sensors', 'Motors and outputs', 'Communication', 'Drone', 'Power', 'Logic gates (VLSI)'];
+  const GROUPS = ['Computers', 'Sensors', 'Motors and outputs', 'Communication', 'Drone', 'Power', 'Logic gates (VLSI)'];
   const COMM = new Set(['gps6m', 'gpsm8n', 'hc05', 'nrf24', 'rfid', 'sdcard', 'rtc', 'elrs', 'telem', 'rcrx', 'vtx', 'fpvcam', 'ws2812', 'keypad']);
   function catalog() {
     const out = [];
     for (const [g, ks] of Object.entries(BUILTIN)) for (const k of ks) if (LIB[k]) out.push({ key: k, group: g, name: LIB[k].name });
-    for (const e of BBX.LIST) { if (!LIB[e.key]) continue; const g = COMM.has(e.key) ? 'Communication' : e.group; out.push({ key: e.key, group: g, name: e.name, kw: e.kw || '' }); }
+    for (const e of BBX.LIST) { if (!LIB[e.key] || e.key === 'junction') continue; const g = COMM.has(e.key) ? 'Communication' : e.group; out.push({ key: e.key, group: g, name: e.name, kw: e.kw || '' }); }
     for (const [k, g] of Object.entries(GATES)) out.push({ key: k, group: 'Logic gates (VLSI)', name: g.name + ' (CMOS layout in VLSI)' });
     return out;
   }
@@ -39,14 +40,19 @@
   const BAT = new Set(['battery', 'supply', 'lipo']);
   const LOADS = new Set(['motor', 'solenoid', 'linact', 'pump12', 'peltier']);
   const DRIVERS = { l298n: [['OUT1', 'OUT2'], ['OUT3', 'OUT4']], drv8833: [['AOUT1', 'AOUT2'], ['BOUT1', 'BOUT2']], tb6612: [['AO1', 'AO2'], ['BO1', 'BO2']] };
-  const HI_V = new Set(['servo', 'relay', 'stepper', 'ws2812', 'l298n', 'esc', 'fc', 'pca9685', 'motor', 'solenoid']);
+  const HI_V = new Set(['servo', 'relay', 'stepper', 'ws2812', 'l298n', 'esc', 'fc', 'pca9685', 'motor', 'solenoid', 'bts7960', 'ultrasonic', 'sharp']);
+  const PDBS = new Set(['pdb', 'fusebox']);
+  const BUCKS = new Set(['buck5v10a', 'buck6v5a']);
   /* role: what a pin is. emits = the signal leaves the part on this pin */
   function role(key, pinName) {
     const b = base(key), p = cleanPin(pinName), P = p.toUpperCase();
     if (GATES[key]) return P === 'Y' ? 'din' : 'dout';
     if (BAT.has(b)) return p === '+' ? 'src+' : 'src-';
     if (b === 'xt60') return p === '+' ? 'vbat' : 'vbatn';
-    if (b === 'pdb') { if (P === 'BAT +') return 'vbat'; if (P === 'BAT −') return 'vbatn'; return /\+$/.test(p) ? 'pdb+' : 'pdb-'; }
+    if (b === 'pi5') { if (P === 'GPIO14') return 'uart_tx'; if (P === 'GPIO15') return 'uart_rx'; if (P === '5V') return 'vcc'; if (P === 'GND') return 'gnd'; return 'nc'; }
+    if (b === 'bts7960') { if (P === 'B+') return 'vbat'; if (P === 'B−') return 'vbatn'; if (P === 'M+' || P === 'M−') return 'drvout'; if (P === 'RPWM' || P === 'LPWM') return 'pwm'; if (P === 'R_EN') return 'dout'; if (P === 'VCC') return 'vcc'; if (P === 'GND') return 'gnd'; return 'nc'; }
+    if (BUCKS.has(b)) { if (P === 'IN+') return 'vbat'; if (P === 'IN−') return 'vbatn'; if (P === 'OUT+') return 'rail'; return 'gnd'; }
+    if (PDBS.has(b)) { if (P === 'BAT +') return 'vbat'; if (P === 'BAT −') return 'vbatn'; return /\+$/.test(p) ? 'pdb+' : 'pdb-'; }
     if (b === 'esc') { if (P === 'BAT +') return 'vbat'; if (P === 'BAT −') return 'vbatn'; if (P === 'SIGNAL') return 'pwm'; if (P === 'SIGNAL GND') return 'gnd'; return 'phase'; }
     if (b === 'bldc') return 'phase_in';
     if (LOADS.has(b) || b === 'dronebuzz') return p === '+' ? 'drive+' : 'drive-';
@@ -86,10 +92,10 @@
     if (/^(TRIG|IN|IN\d|EN|STEP|DIR|DIN|S|RST|OE|SA|ADDR|STBY|AIN\d|BIN\d)$/.test(P)) return 'dout';
     return 'nc';
   }
-  const EMITS = new Set(['din', 'din_pu', 'ain', 'uart_tx', 'spi_in', 'phase', 'drvout', 'relay_no', 'escsig', 'video', 'rc_ch', 'src+', 'pdb+']);
+  const EMITS = new Set(['din', 'din_pu', 'ain', 'uart_tx', 'spi_in', 'phase', 'drvout', 'relay_no', 'escsig', 'video', 'rc_ch', 'src+', 'pdb+', 'rail']);
   const TAKES = new Set(['dout', 'pwm', 'uart_rx', 'spi_out', 'phase_in', 'drive+', 'drive-', 'fc_in', 'video_in', 'vcc', 'v33', 'vbat', 'relay_com']);
   const BOTH = new Set(['i2c', 'data']);
-  const POWER = new Set(['vcc', 'v33', 'vbat', 'src+', 'pdb+', 'relay_com']);
+  const POWER = new Set(['vcc', 'v33', 'vbat', 'src+', 'pdb+', 'relay_com', 'rail']);
   const GNDR = new Set(['gnd', 'src-', 'vbatn', 'pdb-', 'drive-']);
 
   /* ---------- the board ---------- */
@@ -122,24 +128,50 @@
     const set = (k, v) => { if (filled.has(k) || (v.startsWith('P:') && map[v.slice(2)] === '')) return false; map[k] = v; filled.add(k); if (v.startsWith('P:')) filled.add(v.slice(2)); return true; };
     const B = leg => 'B:' + leg;
     const bat = parts.find(p => p.b === 'lipo') || parts.find(p => BAT.has(p.b));
-    const pdb = parts.find(p => p.b === 'pdb');
+    const pdb = parts.find(p => PDBS.has(p.b));
     const take = (list) => { const g = list.find(x => !usedG.has(x)); if (g == null) return null; usedG.add(g); return g; };
     const outAdc = bi.adc.filter(g => !bi.ro.has(g)); const digital = () => take(bi.dig) ?? take(outAdc);
     const pwmPin = () => take(bi.pwm) ?? digital();
     const analog = () => take(bi.adc);
     const inPin = () => take(bi.dig) ?? take([...bi.ro]) ?? take(bi.adc);
+    /* a Raspberry Pi 5 used as a part: one 5V and one GND pin, the serial link to the board */
+    for (const pi of parts.filter(p => p.b === 'pi5')) { const seen = new Set(); pins(pi).forEach(q => { if (q.r !== 'vcc' && q.r !== 'gnd') return; if (seen.has(q.r) && !(q.k in map)) { map[q.k] = ''; filled.add(q.k); } seen.add(q.r); }); }
     /* part to part first */
     const bldcs = parts.filter(p => p.b === 'bldc'), escs = parts.filter(p => p.b === 'esc');
     escs.forEach((e, j) => { const m = bldcs[j]; if (!m) return; for (const q of pins(e)) if (q.r === 'phase') { const mi = m.I.pins.findIndex(n => cleanPin(n) === q.n); if (mi >= 0) set(q.k, 'P:' + pinKey(m.id, mi)); } });
     const loads = parts.filter(p => LOADS.has(p.b) || p.b === 'dronebuzz');
     let li = 0;
+    /* BTS7960: one high-current H-bridge each. Motors are shared out (two in parallel per side on a 4WD), and the
+       last driver takes the actuator or pump when there is one */
+    const bts = parts.filter(p => p.b === 'bts7960');
+    if (bts.length) {
+      const mots = loads.filter(p => p.b === 'motor'), others = loads.filter(p => p.b !== 'motor');
+      const forOthers = Math.min(others.length, mots.length ? bts.length - 1 : bts.length);
+      const mb = bts.slice(0, bts.length - forOthers), ob = bts.slice(bts.length - forOthers);
+      const per = Math.ceil(mots.length / Math.max(1, mb.length)); const done = new Set();
+      const join = (d, grp) => { const ip = d.I.pins.indexOf('M+'), im = d.I.pins.indexOf('M−'); grp.forEach((m, k) => { done.add(m); if (k === 0) { set(pinKey(d.id, ip), 'P:' + pinKey(m.id, 0)); set(pinKey(d.id, im), 'P:' + pinKey(m.id, 1)); } else { set(pinKey(m.id, 0), 'P:' + pinKey(d.id, ip)); set(pinKey(m.id, 1), 'P:' + pinKey(d.id, im)); } }); };
+      mb.forEach((d, j) => join(d, mots.slice(j * per, (j + 1) * per)));
+      ob.forEach((d, j) => join(d, [others[j]]));
+      for (let k = loads.length - 1; k >= 0; k--) if (done.has(loads[k])) loads.splice(k, 1);
+    }
     for (const d of parts.filter(p => DRIVERS[p.b])) for (const [a, c] of DRIVERS[d.b]) { const m = loads[li]; if (!m) break; li++; const ia = d.I.pins.indexOf(a), ic = d.I.pins.indexOf(c); set(pinKey(d.id, ia), 'P:' + pinKey(m.id, 0)); set(pinKey(d.id, ic), 'P:' + pinKey(m.id, 1)); }
     for (const r of parts.filter(p => p.b === 'relay')) { const m = loads[li]; const no = r.I.pins.indexOf('NO'), com = r.I.pins.indexOf('COM'); if (m) { li++; set(pinKey(r.id, no), 'P:' + pinKey(m.id, 0)); set(pinKey(m.id, 1), bat ? 'P:' + pinKey(bat.id, 1) : B(bi.gnd)); } set(pinKey(r.id, com), bat ? 'P:' + pinKey(bat.id, 0) : B(bi.v5)); }
     const fc = parts.find(p => p.b === 'fc');
     if (fc) { let j = 0; for (const q of pins(fc)) if (q.r === 'escsig') { const e = escs[j++]; if (e) set(q.k, 'P:' + pinKey(e.id, e.I.pins.indexOf('Signal'))); } const rx = parts.find(p => p.b === 'rcrx'); if (rx) { let c = 1; for (const q of pins(fc)) if (q.r === 'fc_in') { set(q.k, 'P:' + pinKey(rx.id, rx.I.pins.indexOf('CH' + c))); c++; } } }
     const cam = parts.find(p => p.b === 'fpvcam'), vtx = parts.find(p => p.b === 'vtx');
     if (cam && vtx) set(pinKey(cam.id, cam.I.pins.indexOf('VIDEO')), 'P:' + pinKey(vtx.id, vtx.I.pins.indexOf('VIDEO')));
-    if (pdb && bat) { set(pinKey(pdb.id, 0), 'P:' + pinKey(bat.id, 0)); set(pinKey(pdb.id, 1), 'P:' + pinKey(bat.id, 1)); let o = 0; for (const e of escs) { if (o >= 4) break; set(pinKey(e.id, 0), 'P:' + pinKey(pdb.id, 2 + o * 2)); set(pinKey(e.id, 1), 'P:' + pinKey(pdb.id, 3 + o * 2)); o++; } }
+    if (pdb && bat) {
+      set(pinKey(pdb.id, 0), 'P:' + pinKey(bat.id, 0)); set(pinKey(pdb.id, 1), 'P:' + pinKey(bat.id, 1));
+      /* each output pair of the board (or fuse box) feeds one part that runs from the battery: ESCs first */
+      const nOut = (pdb.I.pins.length - 2) / 2; let o = 0;
+      const fed = [...escs, ...parts.filter(p => p.b !== 'esc' && p !== pdb && pins(p).some(q => q.r === 'vbat'))];
+      for (const e of fed) { if (o >= nOut) break; const qs = pins(e); const vp = qs.find(q => q.r === 'vbat'), vn = qs.find(q => q.r === 'vbatn'); if (!vp || filled.has(vp.k)) continue; set(vp.k, 'P:' + pinKey(pdb.id, 2 + o * 2)); if (vn) set(vn.k, 'P:' + pinKey(pdb.id, 3 + o * 2)); o++; }
+    }
+    /* step-down converters: 5 V feeds the board and a Raspberry Pi, 6 V feeds the servos */
+    const outPlus = p => pinKey(p.id, p.I.pins.indexOf('OUT+'));
+    const b5 = parts.find(p => p.b === 'buck5v10a'), b6 = parts.find(p => p.b === 'buck6v5a');
+    if (b5) { set(outPlus(b5), B(bi.v5)); for (const pi of parts.filter(p => p.b === 'pi5')) { const q = pins(pi).find(x => x.r === 'vcc' && !filled.has(x.k)); if (q) set(q.k, 'P:' + outPlus(b5)); } }
+    if (b6) for (const sv of parts.filter(p => p.b === 'servo')) { const q = pins(sv).find(x => x.n === 'V+'); if (q) set(q.k, 'P:' + outPlus(b6)); }
     /* then the board */
     for (const p of parts) for (const q of pins(p)) {
       if (filled.has(q.k) && !(q.r === 'src-' && p === bat && !(q.k in map))) continue; let v = null;
@@ -158,6 +190,8 @@
       }
       if (v) set(q.k, v);
     }
+    /* BTS7960: both enable pins on one board pin, so one pin turns the bridge on */
+    for (const d of bts) { const ir = d.I.pins.indexOf('R_EN'), il = d.I.pins.indexOf('L_EN'); const kl = pinKey(d.id, il); if (!(kl in map) && map[pinKey(d.id, ir)]) map[kl] = 'P:' + pinKey(d.id, ir); }
     pr.map = map; return pr;
   }
   /* effective links of a pin, both ways */
@@ -242,7 +276,79 @@
 
   /* ---------- breadboard ---------- */
   const COLORS = ['yellow', 'green', 'blue', 'orange', 'white', 'purple'];
+  /* ---------- breadboard, harness layout: for projects made of many modules (a robot, a drone) ----------
+     The modules stand in one row, their pins down. Every net gets its own track in the channel under the row:
+     a net with two ends is one wire with square bends, a net with more ends is a bus along its track with a
+     short drop to each pin. The board sits under the channel and each of its pins is reached along its own lane
+     beside the board (the top pins on the inside lanes), so no two wires run on top of each other. */
+  function harnessBreadboard(pr) {
+    const { bi, list } = nets(pr); const parts = [], wires = [];
+    const Pm = pr.parts.map(p => ({ ...p, I: info(p.key), b: base(p.key) }));
+    const isBoardPart = p => !!(BB.MCU[p.b] && p.I.L && p.I.L.board);
+    const ORDER = ['sensor', 'comm', 'out', 'drone', 'power'];
+    /* modules: sensors on the left, then outputs, the drivers with the loads they drive, the power parts on the right */
+    const mods = Pm.filter(p => !GATES[p.key] && !isBoardPart(p) && p.I.pins.length);
+    const driverOf = new Map();
+    for (const n of list) { const ds = n.parts.filter(x => x.part.b === 'bts7960' || DRIVERS[x.part.b] || x.part.b === 'relay'); const ls = n.parts.filter(x => LOADS.has(x.part.b)); if (ds.length && ls.length) for (const l of ls) driverOf.set(l.part.id, ds[0].part.id); }
+    const grp = p => { const g = GROUP_OF(p.key); return g === 'board' ? 'comm' : g === 'logic' ? 'out' : g; };
+    const rank = p => (BAT.has(p.b) ? 0 : PDBS.has(p.b) ? 1 : BUCKS.has(p.b) || /^(buckconv|boostconv)$/.test(p.b) ? 2 : 3);
+    const free = mods.filter(p => !driverOf.has(p.id)).sort((a, b) => ORDER.indexOf(grp(a)) - ORDER.indexOf(grp(b)) || (grp(a) === 'power' ? rank(a) - rank(b) : 0));
+    const row = []; for (const p of free) { row.push(p); for (const l of mods.filter(q => driverOf.get(q.id) === p.id)) row.push(l); }
+    /* place the row: pins at Y0, each module given its body width plus a gap */
+    /* how far each drawing reaches around its first pin: [left, right, top, bottom] */
+    const EXT = { mlx90640: [-8, 112, -72, 5], ultrasonic: [-14, 44, -55, 0], motor: [-6, 26, -78, 0], servo: [-14, 42, -76, 0], battery: [-10, 30, -12, 70], lipo: [-10, 40, -12, 70] };
+    const Y0 = 380, GAP = 40; let x = 0; const legPos = {}; const upTaps = {};
+    for (const p of row) {
+      const np = BB.newPart(p.key, [0, 0]); const L0 = BB.legsOf(np); const span = Math.max(...L0.map(l => l[0])) - Math.min(...L0.map(l => l[0]));
+      const e = EXT[p.b] || [-8, Math.max(46, span + 16) - 8, -62, 5]; np.id = p.id;
+      /* a drawing that hangs below its pins (a battery) is lifted, and its wires leave upward and come down beside it */
+      const hang = e[3] > 20; np.pos = [x - e[0], hang ? Y0 + 5 - e[3] : Y0]; parts.push(np);
+      const legs = BB.legsOf(np); legs.forEach((l, i) => { legPos[pinKey(p.id, i)] = l; });
+      x += e[1] - e[0];
+      if (hang) legs.forEach((l, i) => { const up = l[1] - 16 - i * 8, cx = x + 14 + i * 10; upTaps[pinKey(p.id, i)] = { x: cx, via: [[cx, up], [l[0], up]] }; });
+      x += GAP + (hang ? legs.length * 10 + 10 : 0);
+    }
+    const rowW = x - GAP;
+    /* channel: one track per net that needs one */
+    const routed = list.filter(n => n.parts.length + n.board.length >= 2);
+    const TRK = 10, track0 = Y0 + 30; const nT = routed.length;
+    /* the board under the channel, centred under the row */
+    const bpart = BB.newPart(pr.board, [0, 0]); const bl0 = BB.legsOf(bpart); const bx0 = Math.min(...bl0.map(l => l[0])), bx1 = Math.max(...bl0.map(l => l[0])), by0 = Math.min(...bl0.map(l => l[1]));
+    const boardTop = track0 + nT * TRK + 60; const bx = Math.round((rowW / 2 - (bx1 - bx0) / 2) / 10) * 10;
+    bpart.pos = [bx - bx0, boardTop - by0]; bpart.id = 'board'; bpart.props.code = pr.code || sketch(pr); parts.push(bpart);
+    const BL = BB.legsOf(bpart); const midX = (Math.min(...BL.map(l => l[0])) + Math.max(...BL.map(l => l[0]))) / 2;
+    /* other boards (a Raspberry Pi) and the parts without pins sit left of the row, under the channel */
+    let ox = -60; const below = {};
+    for (const p of Pm.filter(isBoardPart)) { const np = BB.newPart(p.key, [0, 0]); const L0 = BB.legsOf(np); const w = Math.max(...L0.map(l => l[0])) - Math.min(...L0.map(l => l[0])); ox -= w + 330; np.pos = [ox, boardTop]; np.id = p.id; parts.push(np); BB.legsOf(np).forEach((l, i) => { legPos[pinKey(p.id, i)] = l; below[pinKey(p.id, i)] = true; }); }
+    for (const p of Pm.filter(q => !q.I.pins.length && !GATES[q.key])) { const np = BB.newPart(p.key, [0, 0]); np.id = p.id; ox -= 160; np.pos = [ox, boardTop + 40]; parts.push(np); }
+    /* lanes beside the board: inner lanes for the top pins */
+    const sideOf = leg => BL[leg][0] < midX ? -1 : 1;
+    const laneOf = {}; for (const s of [-1, 1]) { const legs = [...new Set(routed.flatMap(n => n.board))].filter(l => sideOf(l) === s).sort((a, b) => BL[a][1] - BL[b][1]); const edge = s < 0 ? Math.min(...BL.map(l => l[0])) : Math.max(...BL.map(l => l[0])); legs.forEach((l, j) => { laneOf[l] = edge + s * (45 + j * 10); }); }
+    const colorOf = n => { const nm = n.name.toUpperCase(); const ends = n.parts.map(x => role(x.part.key, info(x.part.key).pins[x.i])); if (nm === 'GND' || ends.some(r => GNDR.has(r)) && !ends.some(r => POWER.has(r))) return 'black'; if (/3V3/.test(nm) || n.board.includes(bi.v33) && bi.v33 !== bi.v5) return 'orange'; if (ends.some(r => POWER.has(r)) || n.board.includes(bi.v5)) return 'red'; return null; };
+    let ci = 0, jn = 1; const SIG = ['yellow', 'green', 'blue', 'white', 'purple'];
+    /* longer nets on the lower tracks, so short wires stay near the row */
+    const extent = n => { const xs = [...n.parts.map(x => legPos[pinKey(x.part.id, x.i)]).filter(Boolean).map(l => l[0]), ...n.board.map(l => laneOf[l])].filter(v => v != null); return xs.length ? Math.max(...xs) - Math.min(...xs) : 0; };
+    routed.sort((a, b) => extent(a) - extent(b));
+    routed.forEach((n, t) => {
+      const y = track0 + t * TRK; const col = colorOf(n) || SIG[ci++ % SIG.length];
+      const taps = []; /* [tap x, path from the tap to the pin] */
+      for (const x0 of n.parts) { const k = pinKey(x0.part.id, x0.i); const l = legPos[k]; if (!l) continue; const u = upTaps[k]; taps.push(u ? { x: u.x, pin: l, via: u.via } : { x: l[0], pin: l, via: [] }); }
+      for (const leg of n.board) { const l = BL[leg]; const lx = laneOf[leg]; taps.push({ x: lx, pin: l, via: [[lx, l[1]]] }); }
+      if (taps.length < 2) return;
+      taps.sort((a, b) => a.x - b.x);
+      if (taps.length === 2) { const [A, B2] = taps; wires.push({ a: A.pin.slice(), b: B2.pin.slice(), color: col, m: [...A.via.slice().reverse(), [A.x, y], [B2.x, y], ...B2.via] }); return; }
+      /* the bus: a solder dot at each tap joins the wires there (wire ends that only meet in the air stay apart) */
+      for (const T of taps) { const jp = BB.newPart('junction', [T.x, y]); jp.id = 'j' + (jn++); parts.push(jp); }
+      for (let j = 0; j + 1 < taps.length; j++) wires.push({ a: [taps[j].x, y], b: [taps[j + 1].x, y], color: col });
+      for (const T of taps) wires.push({ a: [T.x, y], b: T.pin.slice(), color: col, m: T.via.length ? T.via : undefined });
+    });
+    /* a wire with a bend point is drawn straight (a wire without one hangs in a curve) */
+    for (const w of wires) if (!w.m || !w.m.length) w.m = [[(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]];
+    const note = `${pr.name}: made by the System model tool. The modules stand in a row with their pins down; each net runs on its own track under the row, and each board pin is reached along its own lane beside the board. Press Run to start the sketch.`;
+    return { format: 'cesim-breadboard', version: 1, name: pr.name, parts, wires, note, harness: true };
+  }
   function toBreadboard(pr) {
+    if (pr.parts.filter(p => { const L = LIB[p.key]; return L && (L.offboard || L.module); }).length >= 8) return harnessBreadboard(pr);
     const bi = boardInfo(pr.board); const parts = [], wires = [];
     const bpart = BB.newPart(pr.board, [0, 0]); const bl0 = BB.legsOf(bpart); const minX = Math.min(...bl0.map(l => l[0])), minY = Math.min(...bl0.map(l => l[1])), maxX = Math.max(...bl0.map(l => l[0])), maxY = Math.max(...bl0.map(l => l[1]));
     bpart.pos = [-90 - maxX, 105 - (minY + maxY) / 2]; bpart.id = 'board'; bpart.props.code = pr.code || sketch(pr); parts.push(bpart);
@@ -305,7 +411,7 @@
   }
 
   /* ---------- block diagram ---------- */
-  const GROUP_OF = key => { if (GATES[key]) return 'logic'; const b = base(key); if (BAT.has(b) || ['pdb', 'xt60', 'buckconv', 'boostconv', 'tp4056', 'bms3s'].includes(b)) return 'power'; if (COMM.has(b)) return 'comm'; for (const [g, ks] of Object.entries(BUILTIN)) if (ks.includes(b)) return g === 'Sensors' ? 'sensor' : g === 'Drone' ? 'drone' : g === 'Power' ? 'power' : 'out'; const e = BBX.BY[key] || BBX.BY[b]; if (e) return e.group === 'Sensors' ? 'sensor' : e.group === 'Drone' ? 'drone' : e.group === 'Power' ? 'power' : 'out'; return 'out'; };
+  const GROUP_OF = key => { if (GATES[key]) return 'logic'; const b = base(key); if (BAT.has(b) || ['pdb', 'fusebox', 'buck5v10a', 'buck6v5a', 'xt60', 'buckconv', 'boostconv', 'tp4056', 'bms3s'].includes(b)) return 'power'; if (b === 'pi5') return 'board'; if (b === 'picam3') return 'sensor'; if (COMM.has(b)) return 'comm'; for (const [g, ks] of Object.entries(BUILTIN)) if (ks.includes(b)) return g === 'Sensors' ? 'sensor' : g === 'Drone' ? 'drone' : g === 'Power' ? 'power' : 'out'; const e = BBX.BY[key] || BBX.BY[b]; if (e) return e.group === 'Sensors' ? 'sensor' : e.group === 'Drone' ? 'drone' : e.group === 'Power' ? 'power' : 'out'; return 'out'; };
   const FILL = { board: ['#1f3a5f', '#1f3a5f', '#ffffff'], sensor: ['#e3f2fd', '#1565c0', '#0d2a4a'], out: ['#fff3e0', '#e65100', '#4a2500'], comm: ['#f3e5f5', '#6a1b9a', '#3a0f55'], power: ['#ffebee', '#c62828', '#5a1010'], drone: ['#e8f5e9', '#2e7d32', '#173d1a'], logic: ['#ede7f6', '#4527a0', '#24124f'] };
   function toDiagram(pr) {
     const { bi, list } = nets(pr); let uidn = 0; const uid = () => 'd' + (++uidn).toString(36) + Math.random().toString(36).slice(2, 6);
@@ -329,6 +435,8 @@
       if (n.board.length) { const bl = bi.pins[n.board[0]]; for (const e of ends) { const d = dirOf(e.r); addPair(e.id, 'board', d === 'out' ? 'ab' : d === 'in' ? 'ba' : 'both', e.r === 'i2c' ? 'I2C' : bl, BOTH.has(e.r) ? 'bus' : 'sig'); } }
       else if (ends.length >= 2) { const s = ends.find(e => EMITS.has(e.r)) || ends[0]; for (const e of ends) if (e !== s) { const d = BOTH.has(s.r) || BOTH.has(e.r) ? 'both' : EMITS.has(s.r) ? 'ab' : 'ba'; addPair(s.id, e.id, d, s.pin === e.pin ? s.pin : s.pin + '→' + e.pin, 'sig'); } }
     }
+    /* the camera ribbon (CSI) has no pins in the list: draw it from the camera to the Raspberry Pi */
+    { const cam = P.find(p => base(p.key) === 'picam3'), pi = P.find(p => base(p.key) === 'pi5'); if (cam && pi) addPair(cam.id, pi.id, 'ab', 'CSI', 'sig'); }
     /* sides */
     const side = {}; const peer = {};
     for (const p of P) {
@@ -395,6 +503,28 @@
     };
     const wires = [];
     const bname = bi.name.replace(/ board$/i, '');
+    /* a big project: the board in the middle column, sensors and computers in the two columns on its left,
+       drivers and the loads they drive, then the power parts, in the two columns on its right, on a sheet sized to fit */
+    if (P.length > 10) {
+      const COLW = 640, TOP = 150, GAPY = 50; const colX = c => 360 + c * COLW;
+      const lab = nm => nm ? Math.min(28, String(nm).length) * 6.4 + 24 : 0;
+      const items = P.map(p => { const pins = uniqPins(p.I.pins); const nets = p.I.pins.map((_, i) => netOf[pinKey(p.id, i)] || null); return { p, pins, nets, h: geom(pins.length).h, g: GROUP_OF(p.key) }; });
+      const left = items.filter(it => ['sensor', 'comm', 'board'].includes(it.g)), right = items.filter(it => !['sensor', 'comm', 'board'].includes(it.g));
+      const isDrv = it => !!(DRIVERS[base(it.p.key)] || base(it.p.key) === 'bts7960' || base(it.p.key) === 'relay' || base(it.p.key) === 'esc' || base(it.p.key) === 'pca9685');
+      const cols = [[], [], [], [], [], []]; const fill = (list, ids) => { const tot = list.reduce((a, it) => a + it.h + GAPY, 0); let c = 0, acc = 0; for (const it of list) { if (acc > tot / ids.length * (c + 1) - 1 && c < ids.length - 1) c++; cols[ids[c]].push(it); acc += it.h + GAPY; } };
+      fill(left, [0, 1]); fill(right.filter(isDrv), [3]); fill(right.filter(it => !isDrv(it) && it.g !== 'power'), [4]); fill(right.filter(it => !isDrv(it) && it.g === 'power'), [5]);
+      let maxH = 0; let n2 = 2;
+      const bh2 = place('sys_' + slug(bi.type) + '_' + bLegs.length, bname, bpins, colX(2), TOP + 40 + geom(bpins.length).h / 2, 'U1', bLegs.map(l => netOf['B:' + l]));
+      maxH = Math.max(maxH, geom(bpins.length).h + 40);
+      for (let c = 0; c < 6; c++) { let y = TOP; for (const it of cols[c]) { place('sys_' + slug(it.p.key), it.p.I.name.length > 34 ? shortName(it.p.I.name) : it.p.I.name, it.pins, colX(c), y + it.h / 2, 'U' + (n2++) + ' ' + it.p.label, it.nets); y += it.h + GAPY; } maxH = Math.max(maxH, y - TOP); }
+      const lastC = cols[5].length ? 5 : cols[4].length ? 4 : 3; const W = colX(lastC) + COLW / 2 + 40, H = Math.max(900, TOP + maxH + 200);
+      comps.push({ id: uid(), t: 'text', x: 60, y: 60, r: 0, f: 0, label: '', p: { text: pr.name + ' - schematic', size: '28', bold: 'yes', color: '#1b2230', frame: 'no' } });
+      const heads = [['Sensors and computers', 0], ['Controller', 2], ['Drivers', 3], ['Motors and outputs', 4], ['Power', 5]];
+      for (const [t, c] of heads) if (c === 2 || cols[c].length || (c === 0 && cols[1].length)) comps.push({ id: uid(), t: 'text', x: colX(c) - 120, y: TOP - 40, r: 0, f: 0, label: '', p: { text: t, size: '16', bold: 'yes', color: '#55606e', frame: 'no' } });
+      comps.push({ id: uid(), t: 'text', x: 60, y: H - 60, r: 0, f: 0, label: '', p: { text: 'Pins with the same net label are joined. Blocks come from the System model tool and are for wiring only.', size: '12', bold: 'no', color: '#55606e', frame: 'no' } });
+      const uniqB2 = []; const seen2 = new Set(); for (const b of blocks) if (!seen2.has(b.id)) { seen2.add(b.id); uniqB2.push(b); }
+      return { format: 'CEsim', version: 2, name: pr.name, sheet: { w: Math.round(W), h: Math.round(H) }, sysblocks: uniqB2, meta: { author: '', rev: '1', date: '', desc: 'Made by the System model tool' }, cnt: {}, comps, wires };
+    }
     const bh = place('sys_' + slug(bi.type) + '_' + bLegs.length, bname, bpins, 520, 320, 'U1', bLegs.map(l => netOf['B:' + l]));
     let yl = 140, yr = 140, n = 2;
     for (const p of P) {
@@ -412,7 +542,7 @@
   }
 
   /* ---------- 3D ---------- */
-  const M3D = { rplidar: ['RPLIDAR S2 lidar scanner', 77, 77], inmp441: ['INMP441 I2S microphone', 14, 14], iis3dwb: ['IIS3DWB vibration sensor', 20, 15], uno: ['Arduino Uno R3', 68.6, 53.3], nano: ['Arduino Nano', 43.2, 17.8], mega: ['Arduino Mega 2560', 101.6, 53.3], esp32: ['ESP32 DevKit V1', 51.5, 28.3], esp32s3: ['ESP32-S3 DevKitC-1', 62.7, 25.4], ultrasonic: ['HC-SR04 ultrasonic', 45, 20], servo: ['SG90 micro servo', 23, 12.2], lcd: ['LCD 16x2 module', 80, 36], mlx90640: ['MLX90640 thermal camera', 25.7, 17.7], sht31: ['SHT31-D temperature and humidity', 18, 13], lidar: ['VL53L0X LiDAR (GY-530)', 25, 10.7], camera: ['OV2640 camera module', 24, 24], mpu6050: ['MPU6050 gyro (GY-521)', 21, 16], piezo: ['Piezo disc 27 mm', 27, 27], vibration: ['SW-420 vibration sensor', 32, 14], mic: ['MAX4466 microphone', 24, 14], lipo: ['LiPo 4S 1500 mAh', 75, 35], esc: ['ESC 35 A', 45, 24], fc: ['Flight controller F405 30 × 30', 36, 36], bldc: ['Brushless motor 2207', 28, 28], l298n: ['L298N motor driver', 43, 43], motor: ['DC motor 130', 20, 25], nema17: ['NEMA 17 stepper motor', 42.3, 42.3], solenoid: ['Push solenoid 12 V', 20, 30], supply: ['Bench power supply', 120, 60] };
+  const M3D = { pi5: ['Raspberry Pi 4 B', 85, 56], picam3: ['Raspberry Pi Camera Module 3', 25, 24], rplidar: ['RPLIDAR S2 lidar scanner', 77, 77], inmp441: ['INMP441 I2S microphone', 14, 14], iis3dwb: ['IIS3DWB vibration sensor', 20, 15], uno: ['Arduino Uno R3', 68.6, 53.3], nano: ['Arduino Nano', 43.2, 17.8], mega: ['Arduino Mega 2560', 101.6, 53.3], esp32: ['ESP32 DevKit V1', 51.5, 28.3], esp32s3: ['ESP32-S3 DevKitC-1', 62.7, 25.4], ultrasonic: ['HC-SR04 ultrasonic', 45, 20], servo: ['SG90 micro servo', 23, 12.2], lcd: ['LCD 16x2 module', 80, 36], mlx90640: ['MLX90640 thermal camera', 25.7, 17.7], sht31: ['SHT31-D temperature and humidity', 18, 13], lidar: ['VL53L0X LiDAR (GY-530)', 25, 10.7], camera: ['OV2640 camera module', 24, 24], mpu6050: ['MPU6050 gyro (GY-521)', 21, 16], piezo: ['Piezo disc 27 mm', 27, 27], vibration: ['SW-420 vibration sensor', 32, 14], mic: ['MAX4466 microphone', 24, 14], lipo: ['LiPo 4S 1500 mAh', 75, 35], esc: ['ESC 35 A', 45, 24], fc: ['Flight controller F405 30 × 30', 36, 36], bldc: ['Brushless motor 2207', 28, 28], l298n: ['L298N motor driver', 43, 43], motor: ['DC motor 130', 20, 25], nema17: ['NEMA 17 stepper motor', 42.3, 42.3], solenoid: ['Push solenoid 12 V', 20, 30], supply: ['Bench power supply', 120, 60] };
   const BOX = { pir: [32, 24, 18, '#f5f5f5'], tempsensor: [5, 5, 5, '#222'], joystick: [34, 26, 30, '#1565c0'], ldr: [5, 5, 3, '#c62828'], pot: [10, 10, 15, '#1565c0'], button: [6, 6, 5, '#222'], tilt: [5, 5, 12, '#222'], led: [5, 5, 8, '#e53935'], buzzer: [12, 12, 9, '#222'], stepper: [28, 28, 19, '#90a4ae'], relay: [50, 26, 19, '#1565c0'], oled: [27, 27, 4, '#0d47a1'], battery: [26, 17, 48, '#333'] };
   function to3D(pr) {
     const bi = boardInfo(pr.board); const objs = []; let n = 0; const id = () => 'o' + (++n) + Math.random().toString(36).slice(2, 5);

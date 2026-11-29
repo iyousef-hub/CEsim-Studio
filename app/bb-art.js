@@ -375,7 +375,7 @@ function xel(el,cx,cy,col,st){const lit=st&&st.lit;switch(el){
  case'usb':return`<rect x="${cx-6}" y="${cy-9}" width="12" height="6" rx="2" fill="url(#aMetal)" stroke="#6b7178"/>`+smd(cx-4,cy+2,8,3,'#1d1d1d');
  case'pads':return[...Array(4)].map((_,i)=>`<rect x="${cx-14+i*7.5}" y="${cy-8}" width="5" height="16" fill="#d4a83c"/>`).join('');
  default:return''}}
-function xmod(svg,L,p,st,running){const e=L.x,lk=e.look||{},n=L.pins.length;const w=Math.max(46,(n-1)*10+16),x=-8,y=-62,h=50;
+function xmod(svg,L,p,st,running){const e=L.x,lk=e.look||{},n=L.pins.length;if(lk.el==='dot')return`<circle cx="0" cy="0" r="3.4" fill="${lk.col||'#1b2230'}" stroke="#ffffff" stroke-width="0.8"/>`;const w=Math.max(46,(n-1)*10+16),x=-8,y=-62,h=50;
  let b=modBoard(svg,x,y,w,h,lk.col||'#1f5fae',n,L.pins.map(t=>t.length>5?t.replace(/[^A-Z0-9+−]/g,'').slice(0,4)||t.slice(0,4):t),lk.title||'',lk.sub||'');
  if(/^#(f|e|d)/i.test(lk.col||''))b=b.replace(/fill="#f4f7f5"/g,'fill="#2a2f36"').replace(/fill="#e8eef5"/g,'fill="#2a2f36"');
  b+=xel(lk.el,x+w/2,y+33,lk.col,st);
