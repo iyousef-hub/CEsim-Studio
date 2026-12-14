@@ -95,7 +95,7 @@ function addPis(){for(const[k,title,label,chip]of PI_MODELS)defBoard(k,{layout:P
  const PL=PICO_PINS.map((n,i)=>[n,[i<20?0:7,i<20?i:39-i]]);
  for(const[k,title,label,chip]of[['picow','Raspberry Pi Pico W board','PICO W','RP2040'],['pico2','Raspberry Pi Pico 2 board','PICO 2','RP2350']])defBoard(k,{layout:PL,title,name:title.replace(/ board$/,'').replace(/^Raspberry Pi /,''),vl:3.3,count:30,gpioOf:n=>{const m=n.match(/^GP(\d+)$/);return m?+m[1]:null},adc:{bits:10,vref:3.3,pins:[26,27,28],alias:p=>p>=0&&p<=2?p+26:p},pwm:null,i2c:{sda:4,scl:5},led:25,consts:{LED_BUILTIN:25,A0:26,A1:27,A2:28,SDA:4,SCL:5},blink:PICO_BLINK,look:{color:'#1f7a3f',label,chip},ex:{led:15,servo:16,trig:2,echo:3,ain:26,bits:1023,vr:3.3,buz:14,stp:[10,11,12,13],rel:22},hint:'. Use GP0 to GP28'})}
 const AVR8=new Set(['uno','leonardo','nano','nanoevery','micro','promini','mega']);
-const BOARD_KEYS=['uno','unor4','leonardo','nano','nanoevery','nano33iot','nano33ble','micro','promini','mkr1010','mega','due','esp32','esp32s3','pico','picow','pico2','pi1bplus','pi2b','pi3b','pi3bplus','pi4b','pi400','pi5','pizero','pizero2w'];
+const BOARD_KEYS=['uno','unor4','leonardo','nano','nanoevery','nano33iot','nano33ble','micro','promini','mkr1010','mega','due','esp32','esp32s3','xiaoc3','pico','picow','pico2','pi1bplus','pi2b','pi3b','pi3bplus','pi4b','pi400','pi5','pizero','pizero2w'];
 /* the sketch is written for the board: its pin names become numbers, and calls the board does not need are dropped */
 function boardSource(type,src){const m=MCU[type];let s=String(src||'');if(type!=='uno'){for(const[k,v]of Object.entries(m.consts))s=s.replace(new RegExp('\\b'+k+'\\b','g'),String(v));s=s.replace(/\b(analogReadResolution|analogWriteResolution|analogSetAttenuation|analogWriteFreq|analogWriteRange)\s*\([^;]*\)\s*;/g,'')}return s.replace(/&\s*Wire\b/g,'0')}
 const LIB={
@@ -167,7 +167,14 @@ const LIB={
  voltmeter:{name:'Voltmeter',flex:true,legs:2,span:3,probes:true,props:{},pins:['red +','black −']},
  ammeter:{name:'Ammeter',flex:true,legs:2,span:3,probes:true,props:{},pins:['red (in)','black (out)']},
 };
-addBoards();addPis();addS3();
+/* Seeed Studio XIAO ESP32-C3 (21 x 17.8 mm): D0..D6 down the left, 5V GND 3V3 D10..D7 down the right, battery pads (back of the board) at the end */
+function addXiao(){const MAP={D0:2,D1:3,D2:4,D3:5,D4:6,D5:7,D6:21,D7:20,D8:8,D9:9,D10:10};
+ defBoard('xiaoc3',{layout:[...colP(0,['D0','D1','D2','D3','D4','D5','D6','BAT−']),...colP(6,['5V','GND','3V3','D10','D9','D8','D7','BAT+'])],title:'Seeed XIAO ESP32-C3 board',name:'XIAO ESP32-C3',vl:3.3,count:22,gpioOf:n=>MAP[n]??null,
+  adc:{bits:12,vref:3.3,pins:[2,3,4,5],alias:p=>p>=0&&p<=3?p+2:p},pwm:null,i2c:{sda:6,scl:7},led:10,
+  consts:Object.assign({A0:2,A1:3,A2:4,A3:5,LED_BUILTIN:10,SDA:6,SCL:7,TX:21,RX:20},MAP),
+  blink:'// Blink the user LED of the XIAO ESP32-C3 (GPIO 10, lit when the pin is LOW)\nvoid setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n  Serial.begin(115200);\n}\n\nvoid loop() {\n  digitalWrite(LED_BUILTIN, LOW);\n  delay(500);\n  digitalWrite(LED_BUILTIN, HIGH);\n  delay(500);\n}\n',
+  look:{color:'#1d1f24',label:'XIAO C3',chip:'ESP32-C3'},ex:{led:10,servo:3,trig:4,echo:5,ain:2,bits:4095,vr:3.3,buz:8,stp:[2,3,4,5],rel:9},hint:'. Use D0 to D10 or the GPIO numbers (D4 = GPIO 6 = SDA, D5 = GPIO 7 = SCL)'})}
+addBoards();addPis();addS3();addXiao();if(MCU.xiaoc3&&!MCU.xiaoc3.gnd.includes(7))MCU.xiaoc3.gnd.push(7);
 /* extra parts from parts-extra.js: variants of existing parts (same legs) and generic modules */
 const BBX=root.BBX||(typeof require!=='undefined'?require('./parts-extra.js'):null);
 const XSIM=new Set(['asens','asens3','dsens','module','pdb']);

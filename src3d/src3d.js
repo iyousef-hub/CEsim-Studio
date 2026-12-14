@@ -187,6 +187,24 @@ const BOARDS = {
   'Arduino Mega 2560': { w: 101.6, d: 53.34, holes: [[13.97, 2.54], [15.24, 50.8], [66.04, 7.62], [66.04, 35.56], [90.17, 50.8], [96.52, 2.54]], hr: 1.6, note: 'Uno hole pattern plus (90.17,50.8) (96.52,2.54)' },
   'ESP32 DevKit V1': { w: 51.5, d: 28.3, note: 'Micro-USB on the short edge' },
   'Raspberry Pi 4 B': { w: 85, d: 56, holes: [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]], hr: 1.35, note: 'Holes Ø2.7 at (3.5,3.5) (61.5,3.5) (3.5,52.5) (61.5,52.5)' },
+  'Raspberry Pi 5': { w: 85, d: 56, holes: [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]], hr: 1.35, g: 'Boards', note: '85 × 56 mm, BCM2712, 40-pin header, 2 × USB 3.0, 2 × USB 2.0, 2 × micro-HDMI, USB-C power, PCIe FFC connector, fan header, microSD underneath' },
+  'Raspberry Pi AI HAT+ 2': { w: 65, d: 56.5, holes: [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]], hr: 1.35, g: 'Boards', note: 'HAT+ size 65 × 56.5 mm, Hailo-10H (40 TOPS INT4) with 8 GB memory, stacks on the Pi 5 with a 16 mm header and a PCIe FFC cable' },
+  'XIAO ESP32-C3': { w: 21, d: 17.8, g: 'Boards', note: 'Seeed Studio XIAO ESP32-C3, 21 × 17.8 mm, USB-C, 2 × 7 castellated pads, battery pads on the back, u.FL antenna connector' },
+  'ICM-42688-P six-axis IMU': { w: 20, d: 15, g: 'Sensors', note: 'ICM-42688-P (LGA-14, 2.5 × 3 × 0.91 mm) on a 20 × 15 mm breakout, 6-pin header: VIN GND SDA SCL INT1 INT2' },
+  'DFRobot Fermion MAX30102 V2.0': { w: 22, d: 18, g: 'Sensors', note: 'SEN0344, heart rate and SpO2 module, about 22 × 18 mm, I2C address 0x57, 5-pin connector' },
+  'ELP USB 3.0 camera (IMX678)': { w: 38, d: 38, g: 'Sensors', note: 'ELP USB 3.0 camera module, Sony IMX678 (8.3 MP, 3840 × 2160), M12 lens, USB 3.0 cable. Board size approximate (38 × 38 mm)' },
+  'Raspberry Pi Active Cooler': { w: 40, d: 36, g: 'Boards', note: 'Heatsink with blower fan for the Pi 5 (about 40 × 36 × 16 mm, approximate), plugs into the fan header' },
+  'Raspberry Pi USB-C power supply': { w: 62, d: 40, g: 'Power', note: 'Official USB-C supply 5.1 V 5 A (27 W), plug body about 62 × 40 × 32 mm (approximate) with 1.2 m cable' },
+  'USB 3 SSD (external)': { w: 100, d: 50, g: 'Boards', note: 'Optional external USB 3 SSD for recordings, about 100 × 50 × 9 mm' },
+  'microSD card': { w: 15, d: 11, g: 'Boards', note: 'microSD card 15 × 11 × 1 mm, holds the operating system and the configuration' },
+  'Push button (I am OK)': { w: 12, d: 12, g: 'Mechanical', note: '12 × 12 mm tactile switch with a green cap, cancels a pending alert' },
+  'Status LED 3 mm with resistor': { w: 12, d: 6, g: 'Mechanical', note: 'LED 3 mm with a 330 Ω current-limiting resistor' },
+  'Slide switch (ON/OFF)': { w: 9, d: 4, g: 'Mechanical', note: 'SPDT slide switch 8.5 × 3.6 × 3.5 mm, cuts the battery' },
+  'BLE antenna (u.FL)': { w: 30, d: 8, g: 'Mechanical', note: '2.4 GHz flexible antenna with u.FL cable for the XIAO ESP32-C3' },
+  'Wristband enclosure (3D printed)': { w: 48, d: 38, g: 'Mechanical', note: '48 × 38 × 22 mm case (provisional 45–50 × 35–40 × 20–25), USB-C opening, button hole, strap lugs' },
+  'Wristband lid (sensor window)': { w: 48, d: 38, g: 'Mechanical', note: '48 × 38 mm lid with a 14 × 10 mm window for the MAX30102 sensor' },
+  'Wrist strap': { w: 250, d: 22, g: 'Mechanical', note: '22 mm strap, 250 mm long, holes and buckle' },
+  'Camera wall bracket': { w: 60, d: 44, g: 'Mechanical', note: 'Bracket for the camera near a room corner: wall plate, 50 mm arm and a 44 mm tilt plate' },
   'HC-SR04 ultrasonic': { w: 45, d: 20, g: 'Sensors', note: 'Transducers Ø16 × 12 mm' },
   'SG90 micro servo': { w: 32.2, d: 12.2, g: 'Motors', note: 'Body 22.5 × 12.2 × 22.7, tabs at 15.9 mm' },
   'LCD 16x2 module': { w: 80, d: 36, holes: [[2.5, 2.5], [77.5, 2.5], [2.5, 33.5], [77.5, 33.5]], hr: 1.5, note: 'Holes Ø3 at 2.5 mm from each corner' },
@@ -310,6 +328,64 @@ function build3dExtra(model, G, box, cyl, holes, header, M) {
   const frameM = (n, arm, w, t, plate, c, ducts) => { const C = arm + 15; for (let i = 0; i < n; i++) { const a = (i + 0.5) * 2 * Math.PI / n; const x = C + Math.cos(a) * arm, y = C + Math.sin(a) * arm; bar(C, C, x, y, w, 0, t, c); cyl(x, y, 0, t + 0.4, w * 0.75, c); if (ducts) { tube(x, y, 0, 12, ducts, '#2b2b2b', true); } }
     box(C - plate / 2, C - plate / 2, 0, C + plate / 2, C + plate / 2, t, c); if (plate > 30) { [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sy]) => cyl(C + sx * plate * 0.35, C + sy * plate * 0.35, t, t + plate * 0.55, 2.5, '#d4a83c')); box(C - plate / 2, C - plate / 2, t + plate * 0.55, C + plate / 2, C + plate / 2, t + plate * 0.55 + 2, c); } };
   switch (model) {
+    case 'Raspberry Pi 5':
+      pcbM(85, 56, '#16834a', 1.4); holes([[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]], 1.35, 1.4);
+      box(7.1, 50, 1.4, 57.9, 55, 9.9, '#222'); box(65.5, 2.5, 1.4, 87.1, 18.4, 15, '#c9ccd1'); box(69.5, 21, 1.4, 87.1, 36, 17.4, '#2f6fd6'); box(69.5, 38.5, 1.4, 87.1, 53.5, 17.4, '#1d1d1d');
+      box(3.5, -1.2, 1.4, 12.5, 6.5, 4.6, '#c9ccd1'); box(22, -1.5, 1.4, 29, 6, 4.4, '#c9ccd1'); box(35.5, -1.5, 1.4, 42.5, 6, 4.4, '#c9ccd1');
+      box(24, 20, 1.4, 41, 37, 3.4, '#b9bec6'); box(24, 20, 3.4, 41, 37, 3.6, '#e9ecef'); box(46, 19, 1.4, 58, 29, 2.8, '#2a2a2a');
+      box(9, 40.5, 1.4, 26, 44.5, 3.4, '#e7e1d0'); box(45, 40, 1.4, 52, 44, 4.5, '#e9e9e9'); box(60, 4, 1.4, 64, 12, 3.4, '#e9e9e9'); box(12, 15, 1.4, 17, 18.5, 2.8, '#ddd');
+      box(-3, 22, -1.4, 12, 34, -0.3, '#b9bec6'); box(10, 21, -0.5, 13, 35, 0, '#1d1d1d'); break;
+    case 'Raspberry Pi AI HAT+ 2': {
+      pcbM(65, 56.5, '#1a1d22', 1.4); holes([[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]], 1.35, 1.4);
+      box(7.1, 50, -8.5, 57.9, 55, 1.4, '#222'); box(7.1, 49.5, 1.4, 57.9, 55.5, 4.2, '#222');
+      box(14, 12, 1.4, 52, 40, 3.2, '#2b2f36'); box(16, 14, 3.2, 50, 38, 7, '#8a9099'); for (let i = 0; i < 9; i++) box(17.5 + i * 3.6, 14.5, 7, 18.8 + i * 3.6, 37.5, 13, '#7c828b');
+      box(56, 14, 1.4, 64, 34, 3.6, '#e7e1d0'); box(3, 40, 1.4, 11, 46, 2.6, '#2a2a2a'); box(52, 4, 1.4, 60, 9, 2.4, '#2a2a2a');
+      for (const [x, y] of [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]]) cyl(x, y, -16, 0, 2.6, '#d4a83c');
+      break; }
+    case 'XIAO ESP32-C3': {
+      pcbM(21, 17.8, '#1d1f24', 1); box(-1.4, 5.4, 1, 4.8, 12.4, 3.8, '#c9ccd1'); box(8.5, 3.2, 1, 19, 14.6, 3, '#b9bec6');
+      for (let i = 0; i < 7; i++) { box(1.6 + i * 2.54, -0.3, 0, 2.9 + i * 2.54, 1.3, 1.05, '#d4af37'); box(1.6 + i * 2.54, 16.5, 0, 2.9 + i * 2.54, 18.1, 1.05, '#d4af37'); }
+      box(6, 3, 1, 8, 5, 1.9, '#ddd'); box(6, 12.8, 1, 8, 14.8, 1.9, '#ddd'); box(5.4, 8, 1, 7.4, 10, 2.1, '#f2f2f2'); box(2, 3, -0.3, 5, 14.8, 0, '#d4af37'); break; }
+    case 'ICM-42688-P six-axis IMU':
+      pcbM(20, 15, '#5b2a86'); box(8.5, 5.5, 1.6, 11.5, 8.5, 2.51, '#2b2d31'); holes([[2.5, 12.5], [17.5, 12.5]], 1.2, 1.6); header(3.8, 1.27, 6, 2.5); box(1, 8, 1.6, 4, 11, 2.4, '#ddd'); break;
+    case 'DFRobot Fermion MAX30102 V2.0':
+      pcbM(22, 18, '#1f4a9c'); box(7.5, 6, 1.6, 14.5, 12, 3.6, '#202020'); box(8.5, 7, 3.6, 13.5, 11, 3.9, '#7a1f1f'); box(16, 4, 1.6, 21, 14, 6, '#f2f2f2'); holes([[2.5, 2.5], [2.5, 15.5]], 1.3, 1.6); break;
+    case 'ELP USB 3.0 camera (IMX678)':
+      pcbM(38, 38, '#1c2026', 1.6); holes([[3, 3], [35, 3], [3, 35], [35, 35]], 1.4, 1.6); box(14, -3, 1.6, 24, 6, 4.6, '#c9ccd1'); box(9, 9, 1.6, 29, 29, 5, '#2a2d33');
+      cyl(19, 19, 5, 8, 12.5, '#2b2b2b'); cyl(19, 19, 8, 24, 7.2, '#1b1b1b'); cyl(19, 19, 24, 25.5, 8, '#2b2b2b'); cyl(19, 19, 25.5, 25.8, 5, '#24406b'); bar(19, -3, 19, -38, 4.4, 1.6, 6, '#1a1a1a'); break;
+    case 'Raspberry Pi Active Cooler':
+      box(0, 0, 0, 40, 36, 3, '#b9bec6'); for (let i = 0; i < 13; i++) box(1.5 + i * 2.9, 1, 3, 3.4 + i * 2.9, 35, 11, '#9aa1aa');
+      box(5, 5, 11, 35, 31, 16, '#1d1d1d'); cyl(20, 18, 16, 16.3, 12, '#2a2a2a'); for (let i = 0; i < 7; i++) bar(20, 18, 20 + 11 * Math.cos(i * 0.9), 18 + 11 * Math.sin(i * 0.9), 4, 16.3, 16.8, '#3a3a3a');
+      box(0, 18, 4, -2, 20, 7, '#e9e9e9'); bar(0, 19, -20, 19, 2.4, 4, 6.4, '#d33'); break;
+    case 'Raspberry Pi USB-C power supply':
+      box(0, 0, 0, 62, 40, 28, '#f1f2f4'); box(62, 12, 7, 66, 28, 21, '#e0e2e6'); for (const y of [14, 26]) box(-12, y - 1.2, 11, 0, y + 1.2, 15.5, '#c9ccd1'); bar(66, 20, 120, 20, 5, 12, 17, '#f1f2f4'); break;
+    case 'USB 3 SSD (external)': {
+      box(0, 0, 0, 100, 50, 9, '#1c1f24'); box(0.5, 0.5, 9, 99.5, 49.5, 9.3, '#2a2e35'); box(100, 17, 1.5, 103, 33, 7, '#c9ccd1'); box(35, 18, 9.3, 65, 32, 9.45, '#e9ecef'); break; }
+    case 'microSD card':
+      box(0, 0, 0, 15, 11, 1, '#1d1d1d'); box(0, 0, 1, 15, 11, 1.02, '#2a2a2a'); for (let i = 0; i < 8; i++) box(2 + i * 1.4, 0, -0.02, 2.9 + i * 1.4, 5, 0, '#d4af37'); box(11, 6, 1, 14, 10, 1.05, '#c0392b'); break;
+    case 'Push button (I am OK)':
+      box(0, 0, 0, 12, 12, 4, '#202020'); cyl(6, 6, 4, 9, 4.6, '#2e9b4e'); cyl(6, 6, 9, 9.3, 3.2, '#3fbf64'); for (const [x, y] of [[1, 1], [11, 1], [1, 11], [11, 11]]) box(x - 0.5, y - 0.4, -3.2, x + 0.5, y + 0.4, 0, '#c9ccd1'); break;
+    case 'Status LED 3 mm with resistor':
+      cyl(2, 3, 1, 5.2, 1.6, '#e53935'); cyl(2, 3, 5.2, 5.6, 1.2, '#ff6b66'); cyl(2, 3, 0.4, 1, 1.9, '#c62828'); box(1.2, 2.6, -3.2, 1.8, 3.2, 0.4, '#c9ccd1'); box(2.4, 2.6, -3.2, 3, 3.2, 0.4, '#c9ccd1');
+      add(new THREE.CylinderGeometry(1.1, 1.1, 4.2, 20), '#d9c7a0', 8, 3, 1.4, Math.PI / 2); box(5.8, 2.7, 1.1, 6.2, 3.3, 1.7, '#c9ccd1'); box(9.8, 2.7, 1.1, 10.2, 3.3, 1.7, '#c9ccd1'); break;
+    case 'Slide switch (ON/OFF)':
+      box(0, 0, 0, 9, 4, 3.5, '#c9ccd1'); box(2.5, 0.8, 3.5, 5.5, 3.2, 6.5, '#1d1d1d'); for (let i = 0; i < 3; i++) box(1.2 + i * 3.2, 1.7, -3, 1.9 + i * 3.2, 2.3, 0, '#c9ccd1'); break;
+    case 'BLE antenna (u.FL)':
+      box(0, 0, 0, 24, 6, 0.6, '#1d1d1d'); box(2, 1.5, 0.6, 22, 4.5, 0.75, '#d4af37'); bar(24, 3, 50, 3, 1.2, 0, 1.2, '#222'); box(50, 2, 0, 54, 4, 2.2, '#c9ccd1'); break;
+    case 'Wristband enclosure (3D printed)': {
+      const c = '#2a6fd1'; box(0, 0, 0, 48, 38, 2.4, c); box(0, 0, 2.4, 48, 2.4, 22, c); box(0, 35.6, 2.4, 48, 38, 22, c); box(45.6, 2.4, 2.4, 48, 35.6, 22, c);
+      box(0, 2.4, 2.4, 2.4, 14.5, 22, c); box(0, 23.5, 2.4, 2.4, 35.6, 22, c); box(0, 14.5, 10.5, 2.4, 23.5, 22, c);
+      box(45.6, 20, 12, 48, 28, 18, '#0b3a80'); // hole of the I'm OK button (darker)
+      for (const y of [-6, 38]) { box(4, y, 6, 12, y + 6, 14, c); box(36, y, 6, 44, y + 6, 14, c); cyl(8, y + 3, 8, 12, 1.4, '#1a1a1a'); }
+      for (const [x, y] of [[3.5, 3.5], [44.5, 3.5], [3.5, 34.5], [44.5, 34.5]]) cyl(x, y, 2.4, 9, 2.2, c); break; }
+    case 'Wristband lid (sensor window)': {
+      const c = '#2a6fd1'; box(0, 0, 0, 48, 14, 2.4, c); box(0, 24, 0, 48, 38, 2.4, c); box(0, 14, 0, 17, 24, 2.4, c); box(31, 14, 0, 48, 24, 2.4, c);
+      box(2.4, 2.4, -2.4, 45.6, 4.4, 0, '#1f55a6'); box(2.4, 33.6, -2.4, 45.6, 35.6, 0, '#1f55a6'); break; }
+    case 'Wrist strap': {
+      box(0, 0, 0, 250, 22, 2, '#1d1d1d'); for (let i = 0; i < 8; i++) cyl(150 + i * 12, 11, -0.1, 2.1, 2, '#555'); box(0, -1, 0, 14, 23, 5, '#c9ccd1'); box(4, 2, 5, 10, 20, 5.6, '#9aa1aa'); break; }
+    case 'Camera wall bracket': {
+      box(0, 0, 0, 60, 44, 3, '#9aa1aa'); for (const [x, y] of [[8, 8], [52, 8], [8, 36], [52, 36]]) cyl(x, y, 3, 3.1, 2.2, '#1a1a1a');
+      box(26, 17, 3, 34, 27, 53, '#7c828b'); cyl(30, 22, 53, 59, 8, '#555'); box(8, 0, 59, 52, 44, 62, '#9aa1aa'); for (const [x, y] of [[13, 5], [47, 5], [13, 39], [47, 39]]) cyl(x, y, 62, 62.1, 1.6, '#1a1a1a'); break; }
     case 'ESP32-S3 DevKitC-1':
       pcbM(62.74, 25.4, '#1d1f24'); box(44.2, 3.6, 1.6, 63.7, 21.8, 2.4, '#1b4fa0'); box(45.5, 4.9, 2.4, 59.5, 20.5, 5.0, '#c9ccd1');
       box(-1.2, 3.2, 1.6, 4.6, 10.8, 4.4, '#c9ccd1'); box(-1.2, 14.6, 1.6, 4.6, 22.2, 4.4, '#c9ccd1'); box(8, 3, 1.6, 11.5, 6.5, 3.6, '#ddd'); box(8, 18.9, 1.6, 11.5, 22.4, 3.6, '#ddd');

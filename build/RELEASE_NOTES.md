@@ -1,22 +1,23 @@
-CEsim Studio 1.45.1 polishes the DEBUG command of the 8086 DOS prompt: a loaded .COM program now sits in the same segment as a fresh DEBUG session (like the real DEBUG), so the lab screens match.
+CEsim Studio 1.46.0 adds the CareWatch example (a complete elderly fall-detection project drawn in 3D and planned in the System model) and the new parts it needed.
 
 ## Downloads
 
 | System | File |
 |---|---|
-| macOS (Apple Silicon) | `CEsim-Studio-1.45.1-arm64.dmg` |
-| macOS (Intel) | `CEsim-Studio-1.45.1-Intel-x64.dmg` |
-| Windows 10 and 11 (64-bit) | `CEsim-Studio-1.45.1-Windows-x64-Setup.exe` (installer) or `CEsim-Studio-1.45.1-Windows-x64-Portable.zip` |
-| Linux (64-bit) | `CEsim-Studio-1.45.1-Linux-x86_64.AppImage` or `CEsim-Studio-1.45.1-Linux-amd64.deb` |
+| macOS (Apple Silicon) | `CEsim-Studio-1.46.0-arm64.dmg` |
+| macOS (Intel) | `CEsim-Studio-1.46.0-Intel-x64.dmg` |
+| Windows 10 and 11 (64-bit) | `CEsim-Studio-1.46.0-Windows-x64-Setup.exe` (installer) or `CEsim-Studio-1.46.0-Windows-x64-Portable.zip` |
+| Linux (64-bit) | `CEsim-Studio-1.46.0-Linux-x86_64.AppImage` or `CEsim-Studio-1.46.0-Linux-amd64.deb` |
 | Web browser, iPad | https://iyousef-hub.github.io/CEsim-Studio/ |
 
 ## New
 
-- **DEBUG in the DOS prompt (8086 tool):** type `DEBUG` (or `DEBUG NAME.COM` / `DEBUG NAME.EXE`) and use the same commands as the lab: `R` and `RF` (registers and flags, with the `:` prompt to change them), `D` (dump), `E` (enter bytes, with the one-by-one prompt), `F` (fill), `S` (search), `C` (compare), `M` (move), `H` (hex add and subtract), `A` (assemble line by line), `U` (unassemble), `T` (trace), `P` (proceed), `G` (go, with breakpoints), `N`, `L` and `W` (name, load and write a file on drive C), `?` (help) and `Q` (quit). Numbers are hexadecimal like in the real DEBUG, and the screens look the same, including `Program terminated normally`.
-- **Pasting works:** paste a whole DEBUG script and every line runs in order, including the lines for the `A`, `E` and `R` prompts.
-- **Programs you make with `A` and `W` run:** write a `.COM` file from DEBUG, leave, and type its name at the DOS prompt.
-- **Lab programs ready to open:** the microprocessor lab programs (addressing modes, adding and subtracting bytes and words, moving a block, multiply, divide, shift, rotate, count the ones, AND/OR/XOR/NOT) are in the Examples menu and in the folder `C:\LABS` of the DOS prompt.
-- `MASM` and `ASM` both assemble a file, so the lab commands work as written.
+- **CareWatch example:** open the System model tool, choose **Examples** and pick **CareWatch**. It is the Taif University capstone project (camera unit with Raspberry Pi 5 and AI HAT+ 2, plus a wristband with an XIAO ESP32-C3), with every part joined: I2C sensors on D4/D5, the "I am OK" button on D3, the status LED, the battery through the ON/OFF switch to the BAT pads, and the Pi cables (USB-C power, USB 3 camera and SSD, PCIe HAT, cooler fan, microSD). It opens as a breadboard, a circuit, a block diagram and a 3D scene.
+- **3D scene of CareWatch:** the camera unit (Pi 5 with the Active Cooler and the AI HAT+ 2 stacked on it, microSD, power supply, SSD, wall bracket and the ELP camera) and the wristband (assembled and exploded: lid with sensor window, MAX30102, LiPo, XIAO ESP32-C3, IMU, antenna, button, LED, switch and the 3D-printed case with the strap).
+- **New board:** Seeed XIAO ESP32-C3 (breadboard, System model, 3D, sketch with `D0` to `D10` names).
+- **New parts (with breadboard art, System model pins and 3D models):** ICM-42688-P six-axis IMU, DFRobot Fermion MAX30102 V2.0, Raspberry Pi 5 (16 GB, real 3D model), Raspberry Pi AI HAT+ 2 (Hailo-10H), ELP USB 3.0 camera (Sony IMX678), Raspberry Pi Active Cooler, official Pi USB-C power supply, external USB 3 SSD, microSD card, "I am OK" push button, status LED with resistor, ON/OFF slide switch, BLE antenna (u.FL), LiPo 1S 800 mAh, wristband enclosure, lid and strap, and a camera wall bracket. A new **Mechanical** group in the System model lists the enclosure parts.
+- The System model tool now has an **Examples** list.
+- **DEBUG polish (from 1.45.1):** a loaded `.COM` program sits in the same segment as a fresh DEBUG session, like the real DEBUG, so the lab screens match.
 
 ## First launch
 

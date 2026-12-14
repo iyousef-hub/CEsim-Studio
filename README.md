@@ -264,7 +264,9 @@ New parts: RGB LED, PIR motion sensor, tilt switch and joystick. In the Arduino 
 
 ## System model
 
-The System model tool ties the other tools together. Give the project a name, choose a board (Uno, Nano, Mega, Leonardo, Micro, Pro Mini, Nano Every, ESP32, ESP32-S3, Pico, Pico W, Pico 2) and add parts from the list:
+The **Examples** list holds the CareWatch project (elderly fall detection: Raspberry Pi 5 camera unit and XIAO ESP32-C3 wristband), with every part wired and drawn in 3D.
+
+The System model tool ties the other tools together. Give the project a name, choose a board (Uno, Nano, Mega, Leonardo, Micro, Pro Mini, Nano Every, ESP32, ESP32-S3, XIAO ESP32-C3, Pico, Pico W, Pico 2) and add parts from the list:
 
 - **Computers:** Raspberry Pi 5 as a companion computer (joined to the board over serial) and the Raspberry Pi Camera Module 3 on its CSI ribbon.
 
