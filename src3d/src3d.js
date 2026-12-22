@@ -7,6 +7,7 @@ import { ThreeMFLoader } from 'three/examples/jsm/loaders/3MFLoader.js';
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js';
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { GB } from './gobilda.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js';
 import { PLYExporter } from 'three/examples/jsm/exporters/PLYExporter.js';
@@ -272,6 +273,7 @@ function buildBoard(model) {
   const cyl = (x, y, z1, z2, r, c) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, z2 - z1, 32).rotateX(Math.PI / 2), M(c)); m.position.set(x, y, (z1 + z2) / 2); G.add(m); return m; };
   const holes = (pts, r, top) => pts.forEach(([x, y]) => cyl(x, y, top - 0.02, top + 0.06, r, '#1a1a1a'));
   const header = (x1, y, n, h, c = '#222') => box(x1, y - 1.27, 1.6, x1 + n * 2.54, y + 1.27, 1.6 + h, c);
+  if (GB[model]) { G.add(GB[model].build()); return G; }
   switch (model) {
     case 'Arduino Uno R3':
       box(0, 0, 0, 68.58, 53.34, 1.6, '#0b7fa3'); holes([[13.97, 2.54], [15.24, 50.8], [66.04, 7.62], [66.04, 35.56]], 1.6, 1.6);
@@ -526,6 +528,7 @@ function buildX(X, T) {
       pcbM(w, d, c); if (w > 20 && d > 12) holes([[2.5, d - 2.5], [w - 2.5, d - 2.5]], 1.4, 1.6); el(X.el, w / 2, d / 2 + 1, 1.6); header(w / 2 - (Math.min(8, Math.max(2, Math.round(w / 2.54) - 2)) * 2.54) / 2, 1.3, Math.min(8, Math.max(2, Math.round(w / 2.54) - 2)), 2.5); }
   }
 }
+for (const k of Object.keys(GB)) BOARDS[k] = { w: GB[k].w, d: GB[k].d, g: 'goBILDA', note: GB[k].note };
 if (BBX) for (const e of BBX.LIST) { const m = e.m3d; if (!m || !m.name || BOARDS[m.name]) continue; X3D[m.name] = m; BOARDS[m.name] = { w: m.w, d: m.d, g: X3D_GROUP[e.group] || 'Modules', note: e.name } }
 
 /* 3D models of the parts catalog (parts-lib.js), drawn from each package's real size (mm, z up, seated at z = 0) */

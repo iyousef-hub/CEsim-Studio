@@ -1,23 +1,19 @@
-CEsim Studio 1.46.0 adds the CareWatch example (a complete elderly fall-detection project drawn in 3D and planned in the System model) and the new parts it needed.
+CEsim Studio 1.47.0 adds a goBILDA parts library for the 3D tool and the complete FTC StarterBot drawn from the assembly instructions.
 
 ## Downloads
 
 | System | File |
 |---|---|
-| macOS (Apple Silicon) | `CEsim-Studio-1.46.0-arm64.dmg` |
-| macOS (Intel) | `CEsim-Studio-1.46.0-Intel-x64.dmg` |
-| Windows 10 and 11 (64-bit) | `CEsim-Studio-1.46.0-Windows-x64-Setup.exe` (installer) or `CEsim-Studio-1.46.0-Windows-x64-Portable.zip` |
-| Linux (64-bit) | `CEsim-Studio-1.46.0-Linux-x86_64.AppImage` or `CEsim-Studio-1.46.0-Linux-amd64.deb` |
+| macOS (Apple Silicon) | `CEsim-Studio-1.47.0-arm64.dmg` |
+| macOS (Intel) | `CEsim-Studio-1.47.0-Intel-x64.dmg` |
+| Windows 10 and 11 (64-bit) | `CEsim-Studio-1.47.0-Windows-x64-Setup.exe` (installer) or `CEsim-Studio-1.47.0-Windows-x64-Portable.zip` |
+| Linux (64-bit) | `CEsim-Studio-1.47.0-Linux-x86_64.AppImage` or `CEsim-Studio-1.47.0-Linux-amd64.deb` |
 | Web browser, iPad | https://iyousef-hub.github.io/CEsim-Studio/ |
 
 ## New
-
-- **CareWatch example:** open the System model tool, choose **Examples** and pick **CareWatch**. It is the Taif University capstone project (camera unit with Raspberry Pi 5 and AI HAT+ 2, plus a wristband with an XIAO ESP32-C3), with every part joined: I2C sensors on D4/D5, the "I am OK" button on D3, the status LED, the battery through the ON/OFF switch to the BAT pads, and the Pi cables (USB-C power, USB 3 camera and SSD, PCIe HAT, cooler fan, microSD). It opens as a breadboard, a circuit, a block diagram and a 3D scene.
-- **3D scene of CareWatch:** the camera unit (Pi 5 with the Active Cooler and the AI HAT+ 2 stacked on it, microSD, power supply, SSD, wall bracket and the ELP camera) and the wristband (assembled and exploded: lid with sensor window, MAX30102, LiPo, XIAO ESP32-C3, IMU, antenna, button, LED, switch and the 3D-printed case with the strap).
-- **New board:** Seeed XIAO ESP32-C3 (breadboard, System model, 3D, sketch with `D0` to `D10` names).
-- **New parts (with breadboard art, System model pins and 3D models):** ICM-42688-P six-axis IMU, DFRobot Fermion MAX30102 V2.0, Raspberry Pi 5 (16 GB, real 3D model), Raspberry Pi AI HAT+ 2 (Hailo-10H), ELP USB 3.0 camera (Sony IMX678), Raspberry Pi Active Cooler, official Pi USB-C power supply, external USB 3 SSD, microSD card, "I am OK" push button, status LED with resistor, ON/OFF slide switch, BLE antenna (u.FL), LiPo 1S 800 mAh, wristband enclosure, lid and strap, and a camera wall bracket. A new **Mechanical** group in the System model lists the enclosure parts.
-- The System model tool now has an **Examples** list.
-- **DEBUG polish (from 1.45.1):** a loaded `.COM` program sits in the same segment as a fresh DEBUG session, like the real DEBUG, so the lab screens match.
+- **goBILDA group in the 3D tool (Boards and modules):** 8 mm-grid U-channels 1120 (1, 2, 3, 5, 8, 10 and 15 holes) and low-side 1121 (1, 3, 5 and 10 holes), the eight polycarbonate gridplate cuts used by the StarterBot (5x12, 5x7, 5x11, 5x19, 11x33, 11x9, 11x35, 22x27), Yellow Jacket motors (19.2:1, 50.9:1, 1:1), the 2000-series servo, Compact ServoBlock, Quad and Dual Block Mounts, Hyper and Sonic Hubs, Hogback, Omni and Gecko (48 and 72 mm) wheels, intake roller, REX shafts (80, 240 and 264 mm), 20T, 30T and 100T gears, 10T sprocket, 46-link chain loop, REX bearing, collar, standoff, drop-center bearing plate, battery, battery mount and zip tie.
+- **FTC StarterBot (assembled):** one 3D model of the whole robot from the goBILDA assembly instructions: six-wheel chain drive with motors and gears, battery in its mount, front intake with the Gecko wheel bank and roller bank, the two speed servos with 72 mm Gecko wheels, the vertical channels with the 1:1 motor and wheel, the Windmill servo with the Quad Block Mount, the gridplate panels and the large top plate. Add it from Boards and modules, goBILDA.
+- Hole patterns, motors, wheels and gears use goBILDA's published sizes; small details such as screw heads, nuts and the exact cut of each plate are simplified.
 
 ## First launch
 
